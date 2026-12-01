@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CuentaYReferencia } from '../components/CuentaYReferencia'
+import { OtrosPagosEditor } from '../components/nomina/OtrosPagosEditor'
 import { NuevoTrabajadorModal } from '../components/trabajador/NuevoTrabajadorModal'
 import { Aviso, CLASE_BOTON, CLASE_BOTON_SECUNDARIO, CLASE_INPUT, Campo, Seccion } from '../components/formulario'
 import {
@@ -19,7 +20,7 @@ import {
   type Trabajador,
 } from '../lib/api'
 import { formatearCOP, hoyEnBogota } from '../lib/formato'
-import { aNumeroLiquidacion, calcularFila, diasDelPeriodo, quincenaAnterior, quincenaDe, ultimaQuincenaTerminada } from '../lib/liquidacion'
+import { aNumeroLiquidacion, calcularFila, diasDelPeriodo, errorOtrosPagos, otrosPagosParaEnviar, quincenaAnterior, quincenaDe, sumaOtrosPagos, ultimaQuincenaTerminada, type LineaOtroPago } from '../lib/liquidacion'
 
 // Liquidar quincena (CC-05, RF-PER-21): una obra y una quincena, una tarjeta por trabajador, como el Excel de la empresa.
 // Cada trabajador recibe UN pago por obra; si trabajó en dos obras, se liquida una obra y luego la otra.
@@ -33,6 +34,8 @@ interface Fila {
   valorHoraExtra: string
   anticipo: string
   descuento: string
+  // CC-10: prima de servicios, bonificación u otro pago (suman al costo de la obra y a lo pagado).
+  otros: LineaOtroPago[]
   observaciones: string
 }
 
@@ -46,6 +49,7 @@ const filaNueva = (trabajador: Trabajador, valorDia?: string | null): Fila => ({
   valorHoraExtra: '',
   anticipo: '',
   descuento: '',
+  otros: [],
   observaciones: '',
 })
 
@@ -60,6 +64,7 @@ const entradaDe = (fila: Fila) => ({
   valorHoraExtra: aNumeroLiquidacion(fila.valorHoraExtra),
   anticipo: aNumeroLiquidacion(fila.anticipo),
   descuento: aNumeroLiquidacion(fila.descuento),
+  otrosPagos: sumaOtrosPagos(fila.otros),
 })
 
 function CampoFila({ id, etiqueta, children }: { id: string; etiqueta: string; children: React.ReactNode }) {
@@ -87,7 +92,8 @@ function TarjetaTrabajador({ fila, trabajador, diasPeriodo, onCambio, onQuitar }
   const entrada = entradaDe(fila)
   const resultado = calcularFila(entrada)
   const id = (campo: string) => `${campo}-${fila.clave}`
-  const sinValorDia = entrada.valorDia === 0
+  // Con cero días el pago es solo la prima o la bonificación y el valor día no hace falta.
+  const sinValorDia = entrada.valorDia === 0 && entrada.dias > 0
   const demasiadosDias = diasPeriodo > 0 && entrada.dias > diasPeriodo
   const netoNegativo = resultado.neto < 0
 
@@ -125,6 +131,8 @@ function TarjetaTrabajador({ fila, trabajador, diasPeriodo, onCambio, onQuitar }
           <input id={id('descuento')} inputMode="numeric" value={fila.descuento} onChange={(e) => onCambio({ descuento: soloDigitos(e.target.value) })} className={CLASE_INPUT_FILA} />
         </CampoFila>
       </div>
+
+      <OtrosPagosEditor idBase={`otros-${fila.clave}`} lineas={fila.otros} onChange={(otros) => onCambio({ otros })} sinDias={entrada.dias === 0} />
 
       <div className="mt-2">
         <CampoFila id={id('observaciones')} etiqueta="Observaciones (opcional)">
@@ -267,8 +275,10 @@ export function LiquidarQuincenaPage() {
     for (const fila of filas) {
       const nombre = porId.get(fila.trabajadorId)?.nombre ?? 'Un trabajador'
       const entrada = entradaDe(fila)
-      if (entrada.dias === 0) return setError(`${nombre}: escribe los días trabajados`)
-      if (entrada.valorDia === 0) return setError(`${nombre}: falta el valor día`)
+      if (entrada.dias === 0 && (entrada.otrosPagos ?? 0) === 0) return setError(`${nombre}: escribe los días trabajados (o, si es solo una prima o bonificación, el valor del otro pago)`)
+      if (entrada.dias > 0 && entrada.valorDia === 0) return setError(`${nombre}: falta el valor día`)
+      const errorOtros = errorOtrosPagos(fila.otros)
+      if (errorOtros) return setError(`${nombre}: ${errorOtros}`)
       if (entrada.horasExtra > 0 && entrada.valorHoraExtra === 0) return setError(`${nombre}: escribe el valor de la hora extra`)
     }
 
@@ -284,13 +294,14 @@ export function LiquidarQuincenaPage() {
         return {
           trabajadorId: fila.trabajadorId,
           dias: String(entrada.dias),
-          valorDia: String(entrada.valorDia),
+          valorDia: entrada.valorDia > 0 ? String(entrada.valorDia) : undefined,
           horasExtra: entrada.horasExtra > 0 ? String(entrada.horasExtra) : undefined,
           valorHoraExtra: entrada.horasExtra > 0 ? String(entrada.valorHoraExtra) : undefined,
           novedades: [
             ...(entrada.anticipo > 0 ? [{ tipo: 'ANTICIPO' as const, valor: String(entrada.anticipo) }] : []),
             ...(entrada.descuento > 0 ? [{ tipo: 'DESCUENTO' as const, valor: String(entrada.descuento) }] : []),
           ],
+          otrosPagos: otrosPagosParaEnviar(fila.otros),
           observaciones: fila.observaciones.trim() || undefined,
         }
       }),
@@ -345,7 +356,7 @@ export function LiquidarQuincenaPage() {
                   {pago.trabajador.nombre}
                 </Link>
                 <span className="text-slate-600">
-                  {Number(pago.dias)} días · {formatearCOP(pago.valorPagado)}
+                  {Number(pago.dias)} días{Number(pago.valorOtrosPagos) > 0 ? ` + otros pagos ${formatearCOP(pago.valorOtrosPagos)}` : ''} · {formatearCOP(pago.valorPagado)}
                 </span>
               </li>
             ))}
@@ -372,7 +383,7 @@ export function LiquidarQuincenaPage() {
       <div>
         <h1 className="mt-2 text-lg font-semibold text-slate-900">Liquidar quincena</h1>
         <p className="text-sm text-slate-500">
-          Una obra y una quincena. Cada trabajador recibe un pago por obra: si trabajó en dos obras, liquida una y luego la otra.
+          Una obra y una quincena. Cada trabajador recibe un pago por obra: si trabajó en dos obras, liquida una y luego la otra. Si toca pagar prima o una bonificación, agrégala en la tarjeta del trabajador.
         </p>
       </div>
 

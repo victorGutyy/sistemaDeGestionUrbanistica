@@ -24,7 +24,8 @@ const textoDias = (dias: Prisma.Decimal) => dias.toString().replace('.', ',');
 
 // Las alertas de un trabajador a partir de sus pagos. Devuelve una lista de textos cortos (vacía si no hay nada que revisar).
 export function alertasDeTrabajador(pagos: PagoParaAlertas[]): string[] {
-  const comparables = pagos.filter((p) => p.proyecto !== null && p.dias !== null);
+  // Un pago "aparte" (cero días, solo prima o bonificación, CC-10) no ocupa días del calendario: no entra en la comparación.
+  const comparables = pagos.filter((p) => p.proyecto !== null && p.dias !== null && p.dias.greaterThan(0));
   const alertas: string[] = [];
 
   // 1) Dos pagos de la misma obra cuyos períodos se cruzan.
@@ -69,6 +70,8 @@ export interface FilaConsolidada {
   pagos: number;
   dias: Prisma.Decimal;
   devengado: Prisma.Decimal;
+  /** CC-10: lo que hay de prima, bonificación y otros pagos (ya incluido en el devengado). */
+  otrosPagos: Prisma.Decimal;
   descontado: Prisma.Decimal;
   pagado: Prisma.Decimal;
   alertas: string[];
@@ -91,6 +94,7 @@ export function consolidarPorTrabajador(pagos: PagoManoDeObra[]): FilaConsolidad
       pagos: lista.length,
       dias: lista.reduce((suma, p) => suma.plus(p.dias ?? 0), CERO()),
       devengado: lista.reduce((suma, p) => suma.plus(p.devengado), CERO()),
+      otrosPagos: lista.reduce((suma, p) => suma.plus(p.valorOtrosPagos ?? 0), CERO()),
       // Lo que se descontó del devengado (anticipos y descuentos); nunca negativo.
       descontado: lista.reduce((suma, p) => suma.plus(Prisma.Decimal.max(p.devengado.minus(p.pagado), CERO())), CERO()),
       pagado: lista.reduce((suma, p) => suma.plus(p.pagado), CERO()),

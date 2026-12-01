@@ -56,6 +56,42 @@ export function aNumeroLiquidacion(texto: string): number {
 // punto flotante (27900,000000000004) cambie el redondeo.
 const aPesos = (valor: number) => Math.round(Number(valor.toFixed(6)))
 
+// ---- Otros pagos (CC-10, RF-PER-28): prima de servicios, bonificación u otro, con el valor que se digita ----
+
+export type TipoOtroPago = 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO'
+
+export const TIPOS_OTRO_PAGO: { tipo: TipoOtroPago; etiqueta: string }[] = [
+  { tipo: 'PRIMA_SERVICIOS', etiqueta: 'Prima de servicios' },
+  { tipo: 'BONIFICACION', etiqueta: 'Bonificación' },
+  { tipo: 'OTRO_PAGO', etiqueta: 'Otro pago' },
+]
+
+export const esOtroPago = (tipo: string): tipo is TipoOtroPago => TIPOS_OTRO_PAGO.some((t) => t.tipo === tipo)
+export const etiquetaOtroPago = (tipo: string) => TIPOS_OTRO_PAGO.find((t) => t.tipo === tipo)?.etiqueta ?? tipo
+
+export interface LineaOtroPago {
+  clave: number
+  tipo: TipoOtroPago
+  valor: string
+  descripcion: string
+}
+
+let siguienteClaveOtroPago = 1
+export const lineaOtroPagoNueva = (tipo: TipoOtroPago = 'PRIMA_SERVICIOS', valor = '', descripcion = ''): LineaOtroPago => ({ clave: siguienteClaveOtroPago++, tipo, valor, descripcion })
+
+// Lo que suman las líneas con valor (las vacías no cuentan).
+export const sumaOtrosPagos = (lineas: LineaOtroPago[]) => lineas.reduce((suma, l) => suma + aNumeroLiquidacion(l.valor), 0)
+
+// Las líneas listas para enviar al servidor; las que no tienen valor se omiten.
+export const otrosPagosParaEnviar = (lineas: LineaOtroPago[]) =>
+  lineas
+    .filter((l) => aNumeroLiquidacion(l.valor) > 0)
+    .map((l) => ({ tipo: l.tipo, valor: String(aNumeroLiquidacion(l.valor)), descripcion: l.descripcion.trim() || undefined }))
+
+// Un mensaje si alguna línea con valor es un "otro pago" sin decir de qué es (el servidor también lo exige); null si todo está bien.
+export const errorOtrosPagos = (lineas: LineaOtroPago[]): string | null =>
+  lineas.some((l) => aNumeroLiquidacion(l.valor) > 0 && l.tipo === 'OTRO_PAGO' && l.descripcion.trim() === '') ? 'escribe de qué es el "otro pago" (por ejemplo "Auxilio de transporte")' : null
+
 export interface EntradaFila {
   dias: number
   valorDia: number
@@ -63,12 +99,14 @@ export interface EntradaFila {
   valorHoraExtra: number
   anticipo: number
   descuento: number
+  /** Prima, bonificación y otros pagos: suman al costo de la obra y a lo que se paga. */
+  otrosPagos?: number
 }
 
 export interface ResultadoFila {
   valorDias: number
   valorHorasExtra: number
-  /** Días más horas extra: el costo que se carga a la obra. */
+  /** Días, horas extra y otros pagos: el costo que se carga a la obra. */
   devengado: number
   /** Lo que sale de caja: el devengado menos anticipo y descuento. */
   neto: number
@@ -77,6 +115,6 @@ export interface ResultadoFila {
 export function calcularFila(entrada: EntradaFila): ResultadoFila {
   const valorDias = aPesos(entrada.dias * entrada.valorDia)
   const valorHorasExtra = aPesos(entrada.horasExtra * entrada.valorHoraExtra)
-  const devengado = valorDias + valorHorasExtra
+  const devengado = valorDias + valorHorasExtra + (entrada.otrosPagos ?? 0)
   return { valorDias, valorHorasExtra, devengado, neto: devengado - entrada.anticipo - entrada.descuento }
 }

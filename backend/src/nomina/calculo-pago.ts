@@ -7,12 +7,16 @@ export interface NovedadParaCalculo {
   valor: Prisma.Decimal;
 }
 
-// Horas extra suman al pago; descuentos, anticipos e incapacidades restan (todo lo que no sea horas extra resta). Todo en
+// CC-10: otros pagos al trabajador (prima de servicios, bonificación u otro). El sistema NO los calcula: suma el valor que se digita.
+export const TIPOS_OTROS_PAGOS: TipoNovedad[] = [TipoNovedad.PRIMA_SERVICIOS, TipoNovedad.BONIFICACION, TipoNovedad.OTRO_PAGO];
+export const esOtroPago = (tipo: TipoNovedad): boolean => TIPOS_OTROS_PAGOS.includes(tipo);
+
+// Horas extra y otros pagos suman al pago; descuentos, anticipos e incapacidades restan (todo lo demás resta). Todo en
 // pesos (no horas x tarifa) — ver el comentario en schema.prisma sobre
 // por qué no se liquidan aquí las reglas legales completas de nómina.
 export function calcularValorPagado(salarioBase: Prisma.Decimal, novedades: NovedadParaCalculo[]): Prisma.Decimal {
   return novedades.reduce((valorPagado, novedad) => {
-    const signo = novedad.tipo === TipoNovedad.HORAS_EXTRA ? 1 : -1;
+    const signo = novedad.tipo === TipoNovedad.HORAS_EXTRA || esOtroPago(novedad.tipo) ? 1 : -1;
     return valorPagado.plus(novedad.valor.mul(signo));
   }, salarioBase);
 }
@@ -33,6 +37,8 @@ export interface EntradaPagoPorDias {
   valorHoraExtra?: Prisma.Decimal;
   /** Descuentos, anticipos o incapacidades (restan) y horas extra en pesos de pagos anteriores (suman). */
   novedades?: NovedadParaCalculo[];
+  /** CC-10: otros pagos (prima, bonificación...) con el valor digitado. Suman al devengado y a lo pagado. */
+  otrosPagos?: NovedadParaCalculo[];
 }
 
 export interface ResultadoPagoPorDias {
@@ -40,7 +46,9 @@ export interface ResultadoPagoPorDias {
   valorDias: Prisma.Decimal;
   /** Horas extra x valor de la hora, en pesos enteros. */
   valorHorasExtra: Prisma.Decimal;
-  /** Días + horas extra: el costo que se carga a la obra. */
+  /** CC-10: suma de los otros pagos (prima, bonificación...); cero si no hay. */
+  valorOtrosPagos: Prisma.Decimal;
+  /** Días + horas extra + otros pagos: el costo que se carga a la obra. */
   valorDevengado: Prisma.Decimal;
   /** Lo que sale de caja: el devengado menos descuentos y anticipos. */
   valorPagado: Prisma.Decimal;
@@ -56,10 +64,16 @@ export function calcularPagoPorDias(entrada: EntradaPagoPorDias): ResultadoPagoP
   const horasExtra = entrada.horasExtra ?? new Prisma.Decimal(0);
   const valorHoraExtra = entrada.valorHoraExtra ?? new Prisma.Decimal(0);
 
-  if (dias.lessThanOrEqualTo(0)) throw new BadRequestException('Los días trabajados deben ser mayores a cero');
+  const otrosPagos = entrada.otrosPagos ?? [];
+  if (otrosPagos.some((otro) => !esOtroPago(otro.tipo))) throw new BadRequestException('Un otro pago debe ser prima de servicios, bonificación u otro pago');
+  const valorOtrosPagos = otrosPagos.reduce((suma, otro) => suma.plus(otro.valor), new Prisma.Decimal(0));
+  // Un pago "aparte" (solo prima o bonificación) puede tener cero días; sin otros pagos, los días son obligatorios.
+  if (dias.lessThan(0) || (dias.equals(0) && valorOtrosPagos.lessThanOrEqualTo(0))) {
+    throw new BadRequestException('Los días trabajados deben ser mayores a cero');
+  }
   if (dias.greaterThan(MAXIMO_DIAS_POR_PAGO)) throw new BadRequestException(`Los días trabajados no pueden pasar de ${MAXIMO_DIAS_POR_PAGO}`);
   if (!dias.mul(2).isInteger()) throw new BadRequestException('Los días se escriben enteros o con medio día (por ejemplo 7 o 7,5)');
-  if (valorDia.lessThanOrEqualTo(0)) throw new BadRequestException('El valor del día debe ser mayor a cero');
+  if (dias.greaterThan(0) && valorDia.lessThanOrEqualTo(0)) throw new BadRequestException('El valor del día debe ser mayor a cero');
 
   if (horasExtra.lessThan(0)) throw new BadRequestException('Las horas extra no pueden ser negativas');
   if (horasExtra.greaterThan(MAXIMO_HORAS_EXTRA_POR_PAGO)) throw new BadRequestException(`Las horas extra no pueden pasar de ${MAXIMO_HORAS_EXTRA_POR_PAGO}`);
@@ -71,12 +85,12 @@ export function calcularPagoPorDias(entrada: EntradaPagoPorDias): ResultadoPagoP
 
   const valorDias = aPesos(dias.mul(valorDia));
   const valorHorasExtra = aPesos(horasExtra.mul(valorHoraExtra));
-  const valorDevengado = valorDias.plus(valorHorasExtra);
+  const valorDevengado = valorDias.plus(valorHorasExtra).plus(valorOtrosPagos);
   const valorPagado = calcularValorPagado(valorDevengado, entrada.novedades ?? []);
   if (valorPagado.lessThan(0)) {
     throw new BadRequestException('Los descuentos y anticipos superan lo devengado: el pago no puede quedar negativo');
   }
-  return { valorDias, valorHorasExtra, valorDevengado, valorPagado };
+  return { valorDias, valorHorasExtra, valorOtrosPagos, valorDevengado, valorPagado };
 }
 
 // El costo que un pago de nómina carga a su obra (CC-05, RF-PER-09 y RF-PER-10): lo devengado (días más horas extra). El anticipo

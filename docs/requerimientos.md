@@ -676,3 +676,32 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 |---|---|
 | Si hace falta anular pagos de nómina (trabajador incluido por error, quincena u obra equivocada) y quién puede hacerlo | RF-PER-26 |
 | Si el administrador puede corregir pagos de una obra finalizada o de días ya cerrados en caja (hoy no, en ninguno de los dos casos) | RF-PER-26 |
+
+### CC-10 · 1 de diciembre de 2026 · Otros pagos en la nómina: prima de servicios, bonificaciones y otros
+
+**Origen.** Pregunta del desarrollador al acercarse la prima de Navidad (20 de diciembre): ¿el sistema de nómina puede liquidar la prima de mitad de año o la navideña junto con la nómina? Hoy solo paga días por valor día, horas extra y resta anticipos y descuentos. Se aprobó el **paso 1**: registrar los otros pagos con el valor que digita quien liquida. El **paso 2** (una calculadora de prima a partir de los días trabajados en el semestre) NO se construye todavía: queda pendiente de que el cliente y su asesor laboral confirmen la fórmula.
+
+| ID | Requerimiento | Prioridad | Etapa |
+|---|---|---|---|
+| RF-PER-28 | **Otros pagos en la liquidación de nómina**: por trabajador, una o varias líneas con tipo (prima de servicios, bonificación u otro pago), valor en pesos enteros digitado y descripción (obligatoria en "otro pago"). Suman al **devengado** (costo de la obra) y a lo **pagado**; quedan en la ficha del trabajador y se ven en el consolidado y en los reportes de mano de obra con su nombre; se auditan y se pueden corregir. Se pagan junto con la quincena o **aparte** (un pago con cero días y solo otros pagos, en el período que se elija) | Debe | 2 |
+
+**Reglas de negocio.**
+- El sistema **no calcula** la prima ni ninguna prestación: suma el valor que se digita. La liquidación legal de prestaciones sigue fuera del alcance (ver "Fuera del alcance"); el valor lo define el cliente con su contador o asesor laboral.
+- Un pago con días mayores a cero sigue exigiendo el valor día. Un pago con **cero días** solo se acepta si trae al menos un otro pago, y no necesita valor día (el pago guarda el de la ficha o cero). Sin otros pagos, los días siguen siendo obligatorios.
+- Los otros pagos suman al devengado y a lo pagado; el anticipo y el descuento restan solo de lo pagado. El costo de la obra, sus finanzas, el flujo de caja y el cierre de caja leen los pagos como siempre, así que reflejan la prima sin más pasos.
+- Se guardan como novedades del pago (tipos nuevos `PRIMA_SERVICIOS`, `BONIFICACION`, `OTRO_PAGO`) y su suma queda en `PagoNomina.valorOtrosPagos` (migración aditiva `20261201060327_otros_pagos_nomina`; los pagos anteriores quedan en blanco = cero).
+- Corregir un pago permite cambiar los otros pagos: si se envían, reemplazan SOLO los otros pagos (el anticipo y los descuentos se conservan, y al revés). La auditoría deja el valor anterior y el nuevo con el motivo.
+- Un pago "aparte" no cuenta días del calendario: no dispara las alertas de días de más ni de períodos que se cruzan del consolidado por trabajador (RF-PER-27). Un mismo trabajador y obra no admite dos pagos en un período idéntico, así que la prima "aparte" se liquida en un período distinto al de la quincena (por ejemplo el mes de la prima; el período no puede pasar de 31 días).
+- Reportes de mano de obra: columna "Otros pagos" en las secciones por obra, consolidado por trabajador y detalle, y una sección propia "Otros pagos (prima, bonificaciones)" con cada línea por nombre (aparece solo cuando hay alguno en el período).
+
+**No se incluye.** Calcular la prima (paso 2), cesantías, intereses de cesantías, vacaciones ni otras prestaciones; certificado o desprendible de pago al trabajador; anular un otro pago (se corrige a cero o se quita al corregir el pago); reparto automático de una prima entre varias obras (se liquida en cada obra con su valor).
+
+**Presupuesto.** Se tomó como dentro del presupuesto (aprobado por el desarrollador el 1/12/2026); a confirmar con el cliente.
+
+**Puntos por confirmar derivados de este cambio:**
+
+| Punto | Requerimientos afectados |
+|---|---|
+| Fórmula de la prima de servicios que usa la empresa (promedio del salario del semestre, días trabajados, base de liquidación) y si quiere que el sistema la calcule (paso 2), validada por su asesor laboral | RF-PER-28 |
+| En qué obra se carga la prima cuando el trabajador estuvo en varias durante el semestre (hoy se digita en la obra elegida) | RF-PER-28 |
+| Si la prima se paga con el mismo medio y fecha de la quincena o por separado (hoy ambas formas son posibles) | RF-PER-28 |

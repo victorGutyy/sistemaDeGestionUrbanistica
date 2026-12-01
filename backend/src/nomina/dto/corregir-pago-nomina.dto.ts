@@ -3,6 +3,7 @@ import { ArrayMaxSize, IsArray, IsDecimal, IsEnum, IsOptional, IsString, IsUUID,
 import { MedioPago } from '../../generated/prisma/enums.js';
 import { CrearNovedadDto } from './crear-novedad.dto.js';
 import { MAXIMO_NOVEDADES_POR_PAGO } from './liquidar-quincena.dto.js';
+import { MAXIMO_OTROS_PAGOS_POR_PAGO, OtroPagoDto } from './otro-pago.dto.js';
 
 const SOLO_PESOS = /^\d{1,12}$/;
 
@@ -39,6 +40,14 @@ export class CorregirPagoNominaDto {
   @ValidateNested({ each: true })
   @Type(() => CrearNovedadDto)
   novedades?: CrearNovedadDto[];
+
+  // CC-10: si se envía, REEMPLAZA los otros pagos del pago (prima, bonificación...); [] los quita todos.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAXIMO_OTROS_PAGOS_POR_PAGO)
+  @ValidateNested({ each: true })
+  @Type(() => OtroPagoDto)
+  otrosPagos?: OtroPagoDto[];
 
   // "" borra las observaciones.
   @IsOptional()

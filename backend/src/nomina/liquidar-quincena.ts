@@ -6,7 +6,7 @@ import { formatearCOP } from '../common/formato.util.js';
 import { parsearFechaLocal } from '../common/fecha.util.js';
 import { EstadoProyecto, EstadoTrabajador, TipoNovedad, type MedioPago } from '../generated/prisma/enums.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { calcularPagoPorDias, type NovedadParaCalculo } from './calculo-pago.js';
+import { calcularPagoPorDias, esOtroPago, type NovedadParaCalculo } from './calculo-pago.js';
 import type { LiquidarQuincenaDto } from './dto/liquidar-quincena.dto.js';
 
 // CC-05 (RF-PER-21 a RF-PER-23): liquidación de una obra durante una quincena. Cada trabajador recibe UN pago por obra
@@ -30,6 +30,8 @@ export interface PagoPreparado {
   horasExtra?: Prisma.Decimal;
   valorHoraExtra?: Prisma.Decimal;
   novedades: NovedadPreparada[];
+  /** CC-10: prima, bonificación u otro pago con el valor digitado. */
+  otrosPagos: NovedadPreparada[];
   observaciones?: string;
 }
 
@@ -57,6 +59,7 @@ export interface PagoLiquidado {
   valorDia: Prisma.Decimal;
   horasExtra: Prisma.Decimal;
   valorHorasExtra: Prisma.Decimal;
+  valorOtrosPagos: Prisma.Decimal;
   valorDevengado: Prisma.Decimal;
   valorPagado: Prisma.Decimal;
 }
@@ -86,11 +89,33 @@ export function prepararNovedades(novedades: LiquidarQuincenaDto['pagos'][number
     if (novedad.tipo === TipoNovedad.HORAS_EXTRA) {
       throw new BadRequestException(`${prefijo}las horas extra se escriben en horas y valor de la hora, no como novedad`);
     }
+    if (esOtroPago(novedad.tipo)) {
+      throw new BadRequestException(`${prefijo}la prima, la bonificación y otros pagos se escriben en "otros pagos", no como novedad`);
+    }
     const valor = new Prisma.Decimal(novedad.valor);
     if (valor.lessThanOrEqualTo(0) || !valor.isInteger()) {
       throw new BadRequestException(`${prefijo}el valor de cada novedad debe ser un número de pesos enteros mayor a cero`);
     }
     return { tipo: novedad.tipo, valor, descripcion: novedad.descripcion?.trim() || undefined };
+  });
+}
+
+// CC-10 (RF-PER-28): los otros pagos de un pago (prima de servicios, bonificación u otro): pesos enteros mayores a cero. Un "otro pago"
+// sin descripción no se admite: así el reporte y la ficha dicen de qué es cada uno.
+export function prepararOtrosPagos(otrosPagos: LiquidarQuincenaDto['pagos'][number]['otrosPagos'], prefijo = ''): NovedadPreparada[] {
+  return (otrosPagos ?? []).map((otro): NovedadPreparada => {
+    if (!esOtroPago(otro.tipo)) {
+      throw new BadRequestException(`${prefijo}un otro pago debe ser prima de servicios, bonificación u otro pago`);
+    }
+    const valor = new Prisma.Decimal(otro.valor);
+    if (valor.lessThanOrEqualTo(0) || !valor.isInteger()) {
+      throw new BadRequestException(`${prefijo}el valor de cada otro pago debe ser un número de pesos enteros mayor a cero`);
+    }
+    const descripcion = otro.descripcion?.trim() || undefined;
+    if (otro.tipo === 'OTRO_PAGO' && !descripcion) {
+      throw new BadRequestException(`${prefijo}escribe de qué es el "otro pago" (por ejemplo "Prima de junio")`);
+    }
+    return { tipo: otro.tipo, valor, descripcion };
   });
 }
 
@@ -114,6 +139,7 @@ export function prepararLiquidacion(dto: LiquidarQuincenaDto, cuentaId: string |
     vistos.add(pago.trabajadorId);
 
     const novedades = prepararNovedades(pago.novedades, `Fila ${indice + 1}: `);
+    const otrosPagos = prepararOtrosPagos(pago.otrosPagos, `Fila ${indice + 1}: `);
 
     return {
       trabajadorId: pago.trabajadorId,
@@ -122,6 +148,7 @@ export function prepararLiquidacion(dto: LiquidarQuincenaDto, cuentaId: string |
       horasExtra: pago.horasExtra ? new Prisma.Decimal(pago.horasExtra) : undefined,
       valorHoraExtra: pago.valorHoraExtra ? new Prisma.Decimal(pago.valorHoraExtra) : undefined,
       novedades,
+      otrosPagos,
       observaciones: pago.observaciones?.trim() || undefined,
     };
   });
@@ -193,7 +220,8 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
 
   for (const pago of liquidacion.pagos) {
     const trabajador = porId.get(pago.trabajadorId)!;
-    const valorDia = pago.valorDia ?? trabajador.valorDia;
+    // Un pago "aparte" (solo otros pagos, con cero días) no necesita valor día; el que se guarda queda en cero.
+    const valorDia = pago.valorDia ?? trabajador.valorDia ?? (pago.dias.equals(0) ? new Prisma.Decimal(0) : null);
     if (!valorDia) {
       throw new BadRequestException(`${trabajador.nombre} no tiene valor día: escríbelo en la liquidación o en su ficha`);
     }
@@ -206,7 +234,7 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
 
     let calculo;
     try {
-      calculo = calcularPagoPorDias({ dias: pago.dias, valorDia, horasExtra: pago.horasExtra, valorHoraExtra: pago.valorHoraExtra, novedades: pago.novedades });
+      calculo = calcularPagoPorDias({ dias: pago.dias, valorDia, horasExtra: pago.horasExtra, valorHoraExtra: pago.valorHoraExtra, novedades: pago.novedades, otrosPagos: pago.otrosPagos });
     } catch (error) {
       if (error instanceof BadRequestException) throw new BadRequestException(`${trabajador.nombre}: ${error.message}`);
       throw error;
@@ -236,12 +264,13 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
         horasExtra,
         valorHoraExtra,
         valorHorasExtra: calculo.valorHorasExtra,
+        valorOtrosPagos: calculo.valorOtrosPagos,
         valorDevengado: calculo.valorDevengado,
         valorPagado: calculo.valorPagado,
         observaciones: pago.observaciones ?? null,
         medioPago: liquidacion.medioPago,
         cuentaId: liquidacion.cuentaId,
-        novedades: { create: pago.novedades.map((novedad) => ({ tipo: novedad.tipo, valor: novedad.valor, descripcion: novedad.descripcion })) },
+        novedades: { create: [...pago.novedades, ...pago.otrosPagos].map((novedad) => ({ tipo: novedad.tipo, valor: novedad.valor, descripcion: novedad.descripcion })) },
       },
       select: { id: true },
     });
@@ -251,7 +280,7 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
       accion: 'NOMINA_REGISTRAR_PAGO',
       entidad: 'NOMINA',
       entidadId: creado.id,
-      resumen: `Liquidó a ${trabajador.nombre} en "${proyecto.nombre}" (${formatearDia(liquidacion.inicio)} al ${formatearDia(liquidacion.fin)}): devengado ${formatearCOP(calculo.valorDevengado)}, pagado ${formatearCOP(calculo.valorPagado)}`,
+      resumen: `Liquidó a ${trabajador.nombre} en "${proyecto.nombre}" (${formatearDia(liquidacion.inicio)} al ${formatearDia(liquidacion.fin)}): devengado ${formatearCOP(calculo.valorDevengado)}${calculo.valorOtrosPagos.greaterThan(0) ? ` (incluye otros pagos por ${formatearCOP(calculo.valorOtrosPagos)})` : ''}, pagado ${formatearCOP(calculo.valorPagado)}`,
       despues: {
         trabajadorId: trabajador.id,
         proyectoId: proyecto.id,
@@ -266,7 +295,9 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
         valorPagado: calculo.valorPagado,
         medioPago: liquidacion.medioPago,
         cuentaId: liquidacion.cuentaId,
+        valorOtrosPagos: calculo.valorOtrosPagos,
         novedades: pago.novedades.map((novedad) => ({ tipo: novedad.tipo, valor: novedad.valor, descripcion: novedad.descripcion })),
+        otrosPagos: pago.otrosPagos.map((otro) => ({ tipo: otro.tipo, valor: otro.valor, descripcion: otro.descripcion })),
       },
     });
 
@@ -279,6 +310,7 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
       valorDia,
       horasExtra,
       valorHorasExtra: calculo.valorHorasExtra,
+      valorOtrosPagos: calculo.valorOtrosPagos,
       valorDevengado: calculo.valorDevengado,
       valorPagado: calculo.valorPagado,
     });

@@ -13,6 +13,9 @@ const ETIQUETA_NOVEDAD: Record<string, string> = {
   DESCUENTO: 'Descuento',
   INCAPACIDAD: 'Incapacidad',
   ANTICIPO: 'Anticipo',
+  PRIMA_SERVICIOS: 'Prima de servicios',
+  BONIFICACION: 'Bonificación',
+  OTRO_PAGO: 'Otro pago',
 }
 
 // "2031-05-01" -> "01/05/2031" sin pasar por Date: una fecha sola se leería como UTC y saldría un día antes.
@@ -151,7 +154,7 @@ export function LiquidacionDetallePage() {
                 <div>
                   <dt className="text-xs text-slate-500">Novedades</dt>
                   <dd className="text-slate-900">
-                    {pago.novedades.length === 0 ? '—' : pago.novedades.map((n) => `${ETIQUETA_NOVEDAD[n.tipo] ?? n.tipo}: ${formatearCOP(n.valor)}`).join(' · ')}
+                    {pago.novedades.length === 0 ? '—' : pago.novedades.map((n) => `${ETIQUETA_NOVEDAD[n.tipo] ?? n.tipo}: ${formatearCOP(n.valor)}${n.descripcion && ['PRIMA_SERVICIOS', 'BONIFICACION', 'OTRO_PAGO'].includes(n.tipo) ? ` (${n.descripcion})` : ''}`).join(' · ')}
                   </dd>
                 </div>
                 <div>

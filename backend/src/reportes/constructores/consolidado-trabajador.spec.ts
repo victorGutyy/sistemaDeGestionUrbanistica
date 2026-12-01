@@ -17,6 +17,8 @@ const pago = (cambios: Partial<PagoManoDeObra>): PagoManoDeObra => ({
   dias: D(8),
   valorDia: D(60000),
   valorHorasExtra: D(0),
+  valorOtrosPagos: null,
+  otrosPagos: [],
   devengado: D(480000),
   pagado: D(480000),
   ...cambios,
@@ -100,5 +102,18 @@ describe('consolidarPorTrabajador', () => {
 
   it('sin pagos no hay renglones', () => {
     expect(consolidarPorTrabajador([])).toEqual([]);
+  });
+});
+
+describe('pagos aparte con cero días (CC-10)', () => {
+  it('una prima aparte (cero días) no cuenta como días ni como cruce con la quincena de la misma obra', () => {
+    const quincena = pago({ dias: D(15), periodoInicio: '2026-11-16', periodoFin: '2026-11-30' });
+    const aparte = pago({ dias: D(0), periodoInicio: '2026-11-16', periodoFin: '2026-11-30', devengado: D(300000), pagado: D(300000), valorOtrosPagos: D(300000) });
+    expect(alertasDeTrabajador([quincena, aparte])).toEqual([]);
+  });
+
+  it('el consolidado suma lo que fue otros pagos', () => {
+    const filas = consolidarPorTrabajador([pago({ dias: D(15), valorOtrosPagos: D(300000), devengado: D(1200000) }), pago({ proyecto: 'Obra Dos', dias: D(0), valorOtrosPagos: D(80000), devengado: D(80000), pagado: D(80000) })]);
+    expect(filas[0].otrosPagos.toString()).toBe('380000');
   });
 });

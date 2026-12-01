@@ -9,7 +9,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { EstadoAbono, EstadoMovimiento, EstadoVenta, TipoMovimiento, TipoProyecto } from '../generated/prisma/enums.js';
 import { ComisionesService } from '../comisiones/comisiones.service.js';
 import { ETIQUETA_ESTADO_COMISION } from '../comisiones/reglas-comision.js';
-import { costoDelPago } from '../nomina/calculo-pago.js';
+import { costoDelPago, TIPOS_OTROS_PAGOS } from '../nomina/calculo-pago.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CATALOGO_REPORTES, definicionDe, type DefinicionReporte } from './catalogo.js';
@@ -372,8 +372,11 @@ export class ReportesService {
         dias: true,
         valorDia: true,
         valorHorasExtra: true,
+        valorOtrosPagos: true,
         valorDevengado: true,
         valorPagado: true,
+        // CC-10: los otros pagos (prima, bonificación...) con su nombre, para que el reporte diga de qué es cada uno.
+        novedades: { where: { tipo: { in: TIPOS_OTROS_PAGOS } }, select: { tipo: true, valor: true, descripcion: true }, orderBy: { createdAt: 'asc' } },
         trabajador: { select: { id: true, nombre: true, cargo: true } },
         proyecto: { select: { nombre: true } },
       },
@@ -389,6 +392,8 @@ export class ReportesService {
         dias: pago.dias,
         valorDia: pago.valorDia,
         valorHorasExtra: pago.valorHorasExtra,
+        valorOtrosPagos: pago.valorOtrosPagos,
+        otrosPagos: pago.novedades.map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion })),
         devengado: costoDelPago(pago),
         pagado: pago.valorPagado,
       })),

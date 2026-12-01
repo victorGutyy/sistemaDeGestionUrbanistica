@@ -175,6 +175,56 @@ describe('Liquidación de nómina por obra contra Postgres real (CC-05, RF-PER-2
     });
   });
 
+  describe('otros pagos: prima y bonificación (CC-10, RF-PER-28)', () => {
+    const MOTIVO = 'Se corrigió el valor de la prima de junio';
+    const prima = (valor: string) => ({ tipo: 'PRIMA_SERVICIOS' as const, valor, descripcion: 'Prima de junio' });
+
+    it('la prima suma al costo de la obra y a lo pagado, y el anticipo solo resta de lo pagado; todo queda como lo guarda la base', async () => {
+      await enTransaccionRevertida(async (tx) => {
+        const e = await escenario(tx);
+        const resultado = await ejecutar(tx, liquidacion(e.obraA.id, [{ trabajadorId: e.ana.id, dias: '10', novedades: [{ tipo: 'ANTICIPO', valor: '100000' }], otrosPagos: [prima('300000')] }]));
+        const guardado = await tx.pagoNomina.findUniqueOrThrow({ where: { id: resultado.pagos[0].id }, include: { novedades: true } });
+        expect(guardado.valorOtrosPagos?.toString()).toBe('300000');
+        expect(guardado.valorDevengado?.toString()).toBe('900000'); // 10 x 60.000 + 300.000
+        expect(guardado.valorPagado.toString()).toBe('800000'); // menos el anticipo
+        expect(guardado.novedades.map((n) => n.tipo).sort()).toEqual(['ANTICIPO', 'PRIMA_SERVICIOS']);
+        const pagos = await tx.pagoNomina.findMany({ where: { proyectoId: e.obraA.id }, select: { periodoInicio: true, periodoFin: true, fechaPago: true, valorDevengado: true, valorPagado: true } });
+        expect(filasDeNomina(pagos)[0].valor.toString()).toBe('900000');
+      });
+    });
+
+    it('un pago "aparte" de solo prima (cero días) en otro período no choca con la quincena de la misma obra', async () => {
+      await enTransaccionRevertida(async (tx) => {
+        const e = await escenario(tx);
+        await ejecutar(tx, liquidacion(e.obraA.id, [{ trabajadorId: e.ana.id, dias: '15' }]));
+        const aparte = await ejecutar(tx, liquidacion(e.obraA.id, [{ trabajadorId: e.ana.id, dias: '0', otrosPagos: [prima('450000')] }], { periodoInicio: '2031-06-01', periodoFin: '2031-06-30', fechaPago: '2031-06-30' }));
+        expect(aparte.avisos).toEqual([]);
+        expect(aparte.pagos[0].valorPagado.toString()).toBe('450000');
+        const guardado = await tx.pagoNomina.findUniqueOrThrow({ where: { id: aparte.pagos[0].id } });
+        expect(guardado.dias?.toString()).toBe('0');
+        expect(guardado.valorDia?.toString()).toBe('60000'); // la foto del valor día de la ficha; sin ficha con valor, queda en 0
+        expect(guardado.valorDevengado?.toString()).toBe('450000');
+      });
+    });
+
+    it('corregir la prima la cambia, conserva el anticipo y deja la auditoría con el motivo', async () => {
+      await enTransaccionRevertida(async (tx) => {
+        const e = await escenario(tx);
+        const resultado = await ejecutar(tx, liquidacion(e.obraA.id, [{ trabajadorId: e.ana.id, dias: '10', novedades: [{ tipo: 'ANTICIPO', valor: '100000' }], otrosPagos: [prima('300000')] }]));
+        const pagoId = resultado.pagos[0].id;
+        await corregirPagoEnTx(tx, pagoId, { motivo: MOTIVO, otrosPagos: [prima('350000')] }, usuario);
+        const guardado = await tx.pagoNomina.findUniqueOrThrow({ where: { id: pagoId }, include: { novedades: true } });
+        expect(guardado.valorOtrosPagos?.toString()).toBe('350000');
+        expect(guardado.valorDevengado?.toString()).toBe('950000');
+        expect(guardado.valorPagado.toString()).toBe('850000');
+        expect(guardado.novedades.map((n) => [n.tipo, n.valor.toString()]).sort()).toEqual([['ANTICIPO', '100000'], ['PRIMA_SERVICIOS', '350000']]);
+        const auditoria = await tx.registroAuditoria.findFirstOrThrow({ where: { accion: 'NOMINA_CORREGIR_PAGO', entidadId: pagoId } });
+        expect(auditoria.antes).toMatchObject({ valorOtrosPagos: '300000' });
+        expect(auditoria.despues).toMatchObject({ valorOtrosPagos: '350000', motivo: MOTIVO });
+      });
+    });
+  });
+
   describe('corregir un pago ya liquidado y ver las liquidaciones (CC-09, RF-PER-26)', () => {
     const MOTIVO = 'Se digitaron mal los días de la quincena';
 

@@ -1505,7 +1505,8 @@ export function obtenerConsolidadoCaja(filtro?: { desde?: string; hasta?: string
 }
 
 export type EstadoTrabajador = 'ACTIVO' | 'INACTIVO'
-export type TipoNovedad = 'HORAS_EXTRA' | 'DESCUENTO' | 'INCAPACIDAD' | 'ANTICIPO'
+export type TipoNovedad = 'HORAS_EXTRA' | 'DESCUENTO' | 'INCAPACIDAD' | 'ANTICIPO' | 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO'
+export type TipoOtroPagoNomina = 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO'
 
 export type TipoContrato = 'OBRA_LABOR' | 'TERMINO_FIJO' | 'TERMINO_INDEFINIDO' | 'PRESTACION_SERVICIOS'
 export type SexoTrabajador = 'FEMENINO' | 'MASCULINO' | 'OTRO'
@@ -2232,6 +2233,8 @@ export interface PagoNomina {
   horasExtra?: string | null
   valorHoraExtra?: string | null
   valorDevengado?: string | null
+  // CC-10: lo que hay de prima, bonificación y otros pagos (ya incluido en el devengado).
+  valorOtrosPagos?: string | null
   observaciones?: string | null
   // Con qué se pagó y de qué cuenta salió el dinero.
   medioPago?: MedioPago
@@ -2253,6 +2256,8 @@ export interface PagoQuincenaPayload {
   horasExtra?: string
   valorHoraExtra?: string
   novedades?: { tipo: TipoNovedad; valor: string; descripcion?: string }[]
+  // CC-10: prima de servicios, bonificación u otro pago; suman al costo de la obra y a lo pagado. Con otros pagos los días pueden ser 0.
+  otrosPagos?: { tipo: TipoOtroPagoNomina; valor: string; descripcion?: string }[]
   observaciones?: string
 }
 
@@ -2274,6 +2279,7 @@ export interface ResultadoLiquidacion {
     valorDia: string
     horasExtra: string
     valorHorasExtra: string
+    valorOtrosPagos: string
     valorDevengado: string
     valorPagado: string
   }[]
@@ -2310,6 +2316,8 @@ export interface CorregirPagoPayload {
   horasExtra?: string
   valorHoraExtra?: string
   novedades?: { tipo: TipoNovedad; valor: string; descripcion?: string }[]
+  // CC-10: si se envía, REEMPLAZA los otros pagos del pago; [] los quita.
+  otrosPagos?: { tipo: TipoOtroPagoNomina; valor: string; descripcion?: string }[]
   observaciones?: string
   fechaPago?: string
   medioPago?: MedioPago

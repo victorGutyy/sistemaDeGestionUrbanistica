@@ -139,3 +139,50 @@ describe('calcularPagoPorDias (CC-05)', () => {
     expect(obraA.valorPagado.plus(obraB.valorPagado).toString()).toBe('825000');
   });
 });
+
+describe('otros pagos: prima, bonificación y otros (CC-10)', () => {
+  const D = (valor: string) => new Prisma.Decimal(valor);
+  const prima = (valor: string) => ({ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: D(valor) });
+
+  it('suman al devengado (costo de la obra) y a lo pagado', () => {
+    const r = calcularPagoPorDias({ dias: D('10'), valorDia: D('60000'), otrosPagos: [prima('300000'), { tipo: TipoNovedad.BONIFICACION, valor: D('50000') }] });
+    expect(r.valorOtrosPagos.toString()).toBe('350000');
+    expect(r.valorDevengado.toString()).toBe('950000');
+    expect(r.valorPagado.toString()).toBe('950000');
+  });
+
+  it('el anticipo y el descuento restan de lo pagado, no del costo, también con otros pagos', () => {
+    const r = calcularPagoPorDias({ dias: D('10'), valorDia: D('60000'), otrosPagos: [prima('300000')], novedades: [{ tipo: TipoNovedad.ANTICIPO, valor: D('100000') }] });
+    expect(r.valorDevengado.toString()).toBe('900000');
+    expect(r.valorPagado.toString()).toBe('800000');
+  });
+
+  it('sin otros pagos el resultado es el de siempre y valorOtrosPagos es cero', () => {
+    const r = calcularPagoPorDias({ dias: D('10'), valorDia: D('60000') });
+    expect(r.valorOtrosPagos.toString()).toBe('0');
+    expect(r.valorDevengado.toString()).toBe('600000');
+  });
+
+  it('un pago "aparte" con cero días y solo la prima se permite y no necesita valor día', () => {
+    const r = calcularPagoPorDias({ dias: D('0'), valorDia: D('0'), otrosPagos: [prima('450000')] });
+    expect(r.valorDias.toString()).toBe('0');
+    expect(r.valorDevengado.toString()).toBe('450000');
+    expect(r.valorPagado.toString()).toBe('450000');
+  });
+
+  it('cero días sin otros pagos sigue siendo un error', () => {
+    expect(() => calcularPagoPorDias({ dias: D('0'), valorDia: D('60000') })).toThrow(/días trabajados deben ser mayores a cero/);
+  });
+
+  it('con días el valor día sigue siendo obligatorio aunque haya otros pagos', () => {
+    expect(() => calcularPagoPorDias({ dias: D('5'), valorDia: D('0'), otrosPagos: [prima('100000')] })).toThrow(/valor del día/);
+  });
+
+  it('solo se aceptan los tipos de otros pagos (un descuento no puede entrar por ahí)', () => {
+    expect(() => calcularPagoPorDias({ dias: D('5'), valorDia: D('60000'), otrosPagos: [{ tipo: TipoNovedad.DESCUENTO, valor: D('1000') }] })).toThrow(BadRequestException);
+  });
+
+  it('calcularValorPagado suma un otro pago que llegue como novedad', () => {
+    expect(calcularValorPagado(D('100000'), [prima('50000')]).toString()).toBe('150000');
+  });
+});

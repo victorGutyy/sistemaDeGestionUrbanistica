@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { corregirPagoNomina, type CorregirPagoPayload, type CuentaBancaria, type MedioPago, type MedioPagoConfig, type PagoNomina } from '../../lib/api'
 import { fechaParaInput, formatearCOP } from '../../lib/formato'
-import { aNumeroLiquidacion, calcularFila } from '../../lib/liquidacion'
+import { aNumeroLiquidacion, calcularFila, errorOtrosPagos, esOtroPago, lineaOtroPagoNueva, otrosPagosParaEnviar, sumaOtrosPagos, type LineaOtroPago } from '../../lib/liquidacion'
 import { CuentaYReferencia } from '../CuentaYReferencia'
 import { Aviso, CLASE_BOTON, CLASE_BOTON_SECUNDARIO, CLASE_INPUT, Campo } from '../formulario'
+import { OtrosPagosEditor } from './OtrosPagosEditor'
 
 interface Props {
   pago: PagoNomina
@@ -36,6 +37,9 @@ export function CorregirPagoForm({ pago, diasPeriodo, mediosPago, cuentas, onGua
   const [valorHoraExtra, setValorHoraExtra] = useState(comoTexto(pago.valorHoraExtra))
   const [anticipo, setAnticipo] = useState(anticipoInicial > 0 ? String(anticipoInicial) : '')
   const [descuento, setDescuento] = useState(descuentoInicial > 0 ? String(descuentoInicial) : '')
+  const otrosIniciales = (): LineaOtroPago[] =>
+    pago.novedades.filter((n) => esOtroPago(n.tipo)).map((n) => lineaOtroPagoNueva(n.tipo as LineaOtroPago['tipo'], String(Number(n.valor)), n.descripcion ?? ''))
+  const [otros, setOtros] = useState<LineaOtroPago[]>(otrosIniciales)
   const [observaciones, setObservaciones] = useState(pago.observaciones ?? '')
   const [fechaPago, setFechaPago] = useState(fechaParaInput(pago.fechaPago))
   const [medioPago, setMedioPago] = useState<MedioPago | ''>(pago.medioPago ?? mediosPago[0]?.medio ?? '')
@@ -52,6 +56,7 @@ export function CorregirPagoForm({ pago, diasPeriodo, mediosPago, cuentas, onGua
     valorHoraExtra: aNumeroLiquidacion(valorHoraExtra),
     anticipo: aNumeroLiquidacion(anticipo),
     descuento: aNumeroLiquidacion(descuento),
+    otrosPagos: sumaOtrosPagos(otros),
   }
   const calculo = calcularFila(entrada)
   const neto = calculo.neto - otrasResta + otrasSuma
@@ -67,12 +72,16 @@ export function CorregirPagoForm({ pago, diasPeriodo, mediosPago, cuentas, onGua
     // Reemplaza las novedades: se conservan las que el formulario no edita y se arman anticipo y descuento.
     cambios.novedades = [
       ...pago.novedades
-        .filter((n) => n.tipo !== 'ANTICIPO' && n.tipo !== 'DESCUENTO')
+        .filter((n) => n.tipo !== 'ANTICIPO' && n.tipo !== 'DESCUENTO' && !esOtroPago(n.tipo))
         .map((n) => ({ tipo: n.tipo, valor: String(Number(n.valor)), descripcion: n.descripcion ?? undefined })),
       ...(entrada.anticipo > 0 ? [{ tipo: 'ANTICIPO' as const, valor: String(entrada.anticipo), descripcion: pago.novedades.find((n) => n.tipo === 'ANTICIPO')?.descripcion ?? undefined }] : []),
       ...(entrada.descuento > 0 ? [{ tipo: 'DESCUENTO' as const, valor: String(entrada.descuento), descripcion: pago.novedades.find((n) => n.tipo === 'DESCUENTO')?.descripcion ?? undefined }] : []),
     ]
   }
+  // Los otros pagos (prima, bonificación...) se envían aparte: si cambian, el servidor reemplaza SOLO ellos.
+  const otrosParaEnviar = otrosPagosParaEnviar(otros)
+  const otrosGuardados = otrosPagosParaEnviar(otrosIniciales())
+  if (JSON.stringify(otrosParaEnviar) !== JSON.stringify(otrosGuardados)) cambios.otrosPagos = otrosParaEnviar
   if (observaciones.trim() !== (pago.observaciones ?? '')) cambios.observaciones = observaciones.trim()
   if (fechaPago !== fechaParaInput(pago.fechaPago)) cambios.fechaPago = fechaPago
   if (medioPago && medioPago !== pago.medioPago) cambios.medioPago = medioPago
@@ -84,8 +93,10 @@ export function CorregirPagoForm({ pago, diasPeriodo, mediosPago, cuentas, onGua
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    if (entrada.dias === 0) return setError('Escribe los días trabajados')
-    if (entrada.valorDia === 0) return setError('Falta el valor día')
+    if (entrada.dias === 0 && (entrada.otrosPagos ?? 0) === 0) return setError('Escribe los días trabajados (o un otro pago)')
+    if (entrada.dias > 0 && entrada.valorDia === 0) return setError('Falta el valor día')
+    const errorOtros = errorOtrosPagos(otros)
+    if (errorOtros) return setError(`Otros pagos: ${errorOtros}`)
     if (entrada.horasExtra > 0 && entrada.valorHoraExtra === 0) return setError('Escribe el valor de la hora extra')
     if (motivo.trim().length < 10) return setError('Explica la corrección con al menos 10 caracteres')
     if (medioPago && medioPago !== 'EFECTIVO' && !cuentaId) return setError('Elige la cuenta de donde salió el dinero')
@@ -121,6 +132,7 @@ export function CorregirPagoForm({ pago, diasPeriodo, mediosPago, cuentas, onGua
         {campoFila('anticipo', 'Anticipo', <input id={id('anticipo')} inputMode="numeric" value={anticipo} onChange={(e) => setAnticipo(soloDigitos(e.target.value))} className={claseFila} />)}
         {campoFila('descuento', 'Descuento', <input id={id('descuento')} inputMode="numeric" value={descuento} onChange={(e) => setDescuento(soloDigitos(e.target.value))} className={claseFila} />)}
       </div>
+      <OtrosPagosEditor idBase={`corregir-${pago.id}-otros`} lineas={otros} onChange={setOtros} sinDias={entrada.dias === 0} />
       {(otrasResta > 0 || otrasSuma > 0) && (
         <p className="text-xs text-slate-500">
           Este pago también tiene otras novedades (incapacidad u horas extra de antes) que se conservan y cuentan en el total.

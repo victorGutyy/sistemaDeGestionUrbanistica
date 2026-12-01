@@ -21,6 +21,8 @@ const pago = (cambios: Partial<PagoManoDeObra>): PagoManoDeObra => ({
   dias: D(10),
   valorDia: D(60000),
   valorHorasExtra: D(0),
+  valorOtrosPagos: null,
+  otrosPagos: [],
   devengado: D(600000),
   pagado: D(600000),
   ...cambios,
@@ -158,5 +160,67 @@ describe('costoDelPago (lo que un pago cuesta a su obra)', () => {
 
   it('un devengado en cero se respeta (no se confunde con "sin dato")', () => {
     expect(costoDelPago({ valorDevengado: D(0), valorPagado: D(0) }).toString()).toBe('0');
+  });
+});
+
+describe('otros pagos en el reporte de mano de obra (CC-10)', () => {
+  // Ana: 10 días ($600.000) con una prima de $300.000 en Obra Uno; Beto: pago "aparte" de solo bonificación ($80.000), sin días.
+  const CON_OTROS: PagoManoDeObra[] = [
+    pago({ valorOtrosPagos: D(300000), otrosPagos: [{ tipo: 'PRIMA_SERVICIOS', valor: D(300000), descripcion: 'Prima de junio' }], devengado: D(900000), pagado: D(900000) }),
+    pago({
+      trabajadorId: 't-2',
+      trabajador: 'Beto Inventado',
+      periodoInicio: '2026-10-16',
+      periodoFin: '2026-10-31',
+      dias: D(0),
+      valorDia: D(0),
+      valorOtrosPagos: D(80000),
+      otrosPagos: [{ tipo: 'BONIFICACION', valor: D(80000), descripcion: null }],
+      devengado: D(80000),
+      pagado: D(80000),
+    }),
+  ];
+
+  it('sin otros pagos no aparece la sección de otros pagos (siguen siendo cuatro)', () => {
+    expect(construirManoDeObra(PAGOS)).toHaveLength(4);
+  });
+
+  it('con otros pagos agrega una quinta sección con cada uno por su nombre y el total', () => {
+    const secciones = construirManoDeObra(CON_OTROS);
+    expect(secciones).toHaveLength(5);
+    const otros = secciones[4];
+    expect(otros.titulo).toBe('Otros pagos (prima, bonificaciones)');
+    expect(otros.filas.map((f) => [f.trabajador, f.concepto, f.valor])).toEqual([
+      ['Beto Inventado', 'Bonificación', '80000'],
+      ['Ana Inventada', 'Prima de servicios (Prima de junio)', '300000'],
+    ]);
+    expect(otros.totales?.valor).toBe('380000');
+  });
+
+  it('por obra y consolidado: el costo incluye la prima y hay una columna con lo que fue otros pagos', () => {
+    const [porObra, , consolidado, detalle] = construirManoDeObra(CON_OTROS);
+    expect(porObra.filas[0]).toMatchObject({ devengado: '980000', otrosPagos: '380000' });
+    expect(porObra.totales).toMatchObject({ otrosPagos: '380000' });
+    expect(consolidado.totales).toMatchObject({ otrosPagos: '380000' });
+    expect(consolidado.filas.find((f) => f.trabajador === 'Ana Inventada')).toMatchObject({ devengado: '900000', otrosPagos: '300000' });
+    expect(detalle.filas.find((f) => f.trabajador === 'Ana Inventada')?.otrosPagos).toBe('300000');
+    expect(detalle.filas.find((f) => f.trabajador === 'Beto Inventado')?.otrosPagos).toBe('80000');
+  });
+
+  it('el reporte con otros pagos sale en PDF y en Excel, y ninguna columna de pesos queda cortada', async () => {
+    const secciones = construirManoDeObra(CON_OTROS);
+    const reporte: ReporteGenerado = { clave: 'mano-de-obra', titulo: 'Costo de mano de obra', descripcion: 'Prueba', filtros: [], generadoEn: '2026-11-11T15:00:00.000Z', secciones };
+    const empresa = { nombreComercial: 'Empresa de Prueba', razonSocial: 'Empresa de Prueba SAS', nit: '900000000' };
+    const pdf = await generarPdfReporte(reporte, { empresa });
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load((await generarExcelReporte(reporte, empresa)) as unknown as ExcelJS.Buffer);
+    expect(libro.worksheets).toHaveLength(6); // portada + 5 secciones
+    for (const seccion of secciones) {
+      const suma = seccion.columnas.reduce((total, c) => total + (c.peso ?? 1), 0);
+      for (const columna of seccion.columnas.filter((c) => c.tipo === 'pesos')) {
+        expect((770 * (columna.peso ?? 1)) / suma - 6, `${seccion.titulo} · ${columna.encabezado}`).toBeGreaterThanOrEqual(50);
+      }
+    }
   });
 });

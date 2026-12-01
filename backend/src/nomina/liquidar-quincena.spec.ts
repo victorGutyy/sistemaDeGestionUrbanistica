@@ -231,3 +231,77 @@ describe('liquidarQuincenaEnTx (un pago por trabajador y obra)', () => {
     expect(primera.despues).toMatchObject({ proyectoId: 'obra-1', dias: '10', valorDevengado: '600000' });
   });
 });
+
+describe('otros pagos en la liquidación (CC-10, RF-PER-28)', () => {
+  let tx: ReturnType<typeof crearTxFalso>;
+  const ejecutar = (cambios: Partial<LiquidarQuincenaDto> = {}) => liquidarQuincenaEnTx(tx as never, prepararLiquidacion(dto(cambios), null), USUARIO);
+
+  beforeEach(() => {
+    tx = crearTxFalso();
+    tx.proyecto.findUnique.mockResolvedValue(OBRA);
+    tx.trabajador.findMany.mockResolvedValue([trabajador('trab-1', 'Ana Prueba'), trabajador('trab-2', 'Beto Prueba', null)]);
+    let n = 0;
+    tx.pagoNomina.create.mockImplementation(async () => ({ id: `pago-${++n}` }));
+    tx.pagoNomina.findMany.mockResolvedValue([]);
+  });
+
+  it('la prima suma al devengado de la obra y a lo pagado, y se guarda como otro pago con su valor total', async () => {
+    const resultado = await ejecutar({ pagos: [{ trabajadorId: 'trab-1', dias: '10', otrosPagos: [{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '300000', descripcion: ' Prima de junio ' }] }] });
+    const data = tx.pagoNomina.create.mock.calls[0][0].data;
+    expect(data.valorOtrosPagos.toString()).toBe('300000');
+    expect(data.valorDevengado.toString()).toBe('900000');
+    expect(data.valorPagado.toString()).toBe('900000');
+    expect(data.novedades.create).toEqual([{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: D('300000'), descripcion: 'Prima de junio' }]);
+    expect(resultado.totales.devengado.toString()).toBe('900000');
+    expect(resultado.pagos[0].valorOtrosPagos.toString()).toBe('300000');
+  });
+
+  it('el anticipo resta de lo pagado pero no del costo, y convive con la prima', async () => {
+    await ejecutar({ pagos: [{ trabajadorId: 'trab-1', dias: '10', novedades: [{ tipo: TipoNovedad.ANTICIPO, valor: '100000' }], otrosPagos: [{ tipo: TipoNovedad.BONIFICACION, valor: '50000' }] }] });
+    const data = tx.pagoNomina.create.mock.calls[0][0].data;
+    expect(data.valorDevengado.toString()).toBe('650000');
+    expect(data.valorPagado.toString()).toBe('550000');
+    expect(data.novedades.create).toHaveLength(2);
+  });
+
+  it('un pago "aparte": cero días, solo la prima, y sin valor día en la ficha no estorba', async () => {
+    await ejecutar({ pagos: [{ trabajadorId: 'trab-2', dias: '0', otrosPagos: [{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '420000' }] }] });
+    const data = tx.pagoNomina.create.mock.calls[0][0].data;
+    expect(data.dias.toString()).toBe('0');
+    expect(data.valorDia.toString()).toBe('0');
+    expect(data.valorDevengado.toString()).toBe('420000');
+    expect(data.valorPagado.toString()).toBe('420000');
+  });
+
+  it('cero días sin otros pagos se rechaza y no guarda nada', async () => {
+    await expect(ejecutar({ pagos: [{ trabajadorId: 'trab-1', dias: '0' }] })).rejects.toThrow(/Ana Prueba: Los días trabajados deben ser mayores a cero/);
+    expect(tx.pagoNomina.create).not.toHaveBeenCalled();
+  });
+
+  it('la auditoría deja los otros pagos y el resumen los menciona', async () => {
+    await ejecutar({ pagos: [{ trabajadorId: 'trab-1', dias: '10', otrosPagos: [{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '300000' }] }] });
+    const auditoria = tx.registroAuditoria.create.mock.calls[0][0].data;
+    expect(auditoria.resumen).toMatch(/incluye otros pagos por \$300\.000/);
+    expect(auditoria.despues).toMatchObject({ valorOtrosPagos: '300000', otrosPagos: [{ tipo: 'PRIMA_SERVICIOS', valor: '300000' }] });
+  });
+
+  it('un cero día aparte no cuenta en el aviso de días de más entre obras', async () => {
+    tx.pagoNomina.findMany.mockImplementation(async ({ where }: { where: { proyectoId?: string } }) => (where.proyectoId ? [] : [{ trabajadorId: 'trab-1', dias: D('15') }]));
+    const resultado = await ejecutar({ pagos: [{ trabajadorId: 'trab-1', dias: '0', otrosPagos: [{ tipo: TipoNovedad.BONIFICACION, valor: '80000' }] }] });
+    expect(resultado.avisos).toEqual([]);
+  });
+
+  it.each([
+    ['un valor con decimales', { tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '1500.50' }],
+    ['un valor en cero', { tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '0' }],
+    ['un "otro pago" sin decir de qué es', { tipo: TipoNovedad.OTRO_PAGO, valor: '100000' }],
+    ['un descuento disfrazado de otro pago', { tipo: TipoNovedad.DESCUENTO, valor: '100000' }],
+  ])('rechaza %s', (_nombre, otro) => {
+    expect(() => prepararLiquidacion(dto({ pagos: [{ trabajadorId: 'trab-1', dias: '5', otrosPagos: [otro] }] }), null)).toThrow(BadRequestException);
+  });
+
+  it('la prima, la bonificación y otros pagos no se aceptan como novedad (van en otros pagos)', () => {
+    const pagos = [{ trabajadorId: 'trab-1', dias: '5', novedades: [{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '30000' }] }];
+    expect(() => prepararLiquidacion(dto({ pagos }), null)).toThrow(/otros pagos/);
+  });
+});

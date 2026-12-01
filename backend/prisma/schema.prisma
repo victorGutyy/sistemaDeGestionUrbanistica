@@ -161,6 +161,10 @@ enum TipoNovedad {
   INCAPACIDAD
   // CC-05: adelanto de dinero al trabajador que se descuenta del pago (resta, igual que el descuento).
   ANTICIPO
+  // CC-10: otros pagos al trabajador (SUMAN al pago y al costo de la obra, con el valor que se digita; el sistema no los calcula).
+  PRIMA_SERVICIOS
+  BONIFICACION
+  OTRO_PAGO
 }
 
 enum EstadoUsuario {
@@ -1428,6 +1432,8 @@ model PagoNomina {
   horasExtra      Decimal?        @db.Decimal(5, 1)
   valorHoraExtra  Decimal?        @db.Decimal(14, 2)
   valorHorasExtra Decimal?        @db.Decimal(14, 2)
+  // CC-10: suma de los otros pagos (prima, bonificación...) digitados; ya está incluida en valorDevengado. Null en pagos anteriores.
+  valorOtrosPagos Decimal?        @db.Decimal(14, 2)
   valorDevengado  Decimal?        @db.Decimal(14, 2)
   observaciones   String?
   valorPagado     Decimal         @db.Decimal(14, 2)

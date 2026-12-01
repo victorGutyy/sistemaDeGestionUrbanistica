@@ -7,9 +7,9 @@ import { parsearFechaLocal, formatearFechaISO } from '../common/fecha.util.js';
 import { formatearCOP } from '../common/formato.util.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { EstadoProyecto, MedioPago } from '../generated/prisma/enums.js';
-import { calcularPagoPorDias } from './calculo-pago.js';
+import { calcularPagoPorDias, esOtroPago } from './calculo-pago.js';
 import type { CorregirPagoNominaDto } from './dto/corregir-pago-nomina.dto.js';
-import { CLAVE_BLOQUEO_NOMINA, exigirFechaReal, prepararNovedades, type AvisoLiquidacion, type NovedadPreparada } from './liquidar-quincena.js';
+import { CLAVE_BLOQUEO_NOMINA, exigirFechaReal, prepararNovedades, prepararOtrosPagos, type AvisoLiquidacion, type NovedadPreparada } from './liquidar-quincena.js';
 
 // CC-09 (RF-PER-26): corregir un pago de nómina ya liquidado por obra. Se recalcula con la misma fórmula de la liquidación y
 // queda en la auditoría con lo anterior, lo nuevo y el motivo. El trabajador, la obra y el período no se cambian.
@@ -23,6 +23,7 @@ interface FotoPago {
   valorDia: string;
   horasExtra: string;
   valorHoraExtra: string;
+  valorOtrosPagos: string;
   valorDevengado: string;
   valorPagado: string;
   observaciones: string;
@@ -40,6 +41,7 @@ function fotoDelPago(pago: PagoConNovedades): FotoPago {
     valorDia: String(pago.valorDia ?? 0),
     horasExtra: String(pago.horasExtra ?? 0),
     valorHoraExtra: String(pago.valorHoraExtra ?? 0),
+    valorOtrosPagos: String(pago.valorOtrosPagos ?? 0),
     valorDevengado: String(pago.valorDevengado ?? 0),
     valorPagado: pago.valorPagado.toString(),
     observaciones: pago.observaciones ?? '',
@@ -109,13 +111,15 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
   const valorDia = dto.valorDia !== undefined ? new Prisma.Decimal(dto.valorDia) : pago.valorDia;
   const horasExtra = dto.horasExtra !== undefined ? new Prisma.Decimal(dto.horasExtra) : (pago.horasExtra ?? new Prisma.Decimal(0));
   const valorHoraExtra = dto.valorHoraExtra !== undefined ? new Prisma.Decimal(dto.valorHoraExtra) : (pago.valorHoraExtra ?? new Prisma.Decimal(0));
-  const novedades: NovedadPreparada[] =
-    dto.novedades !== undefined ? prepararNovedades(dto.novedades, 'Novedades: ') : pago.novedades.map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion ?? undefined }));
+  // Las novedades guardadas mezclan descuentos (restan) y otros pagos (suman, CC-10): se separan y cada lista se reemplaza solo si se envía.
+  const guardadas: NovedadPreparada[] = pago.novedades.map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion ?? undefined }));
+  const novedades: NovedadPreparada[] = dto.novedades !== undefined ? prepararNovedades(dto.novedades, 'Novedades: ') : guardadas.filter((n) => !esOtroPago(n.tipo));
+  const otrosPagos: NovedadPreparada[] = dto.otrosPagos !== undefined ? prepararOtrosPagos(dto.otrosPagos, 'Otros pagos: ') : guardadas.filter((n) => esOtroPago(n.tipo));
   const observaciones = dto.observaciones !== undefined ? dto.observaciones.trim() : (pago.observaciones ?? '');
 
   let calculo;
   try {
-    calculo = calcularPagoPorDias({ dias, valorDia, horasExtra, valorHoraExtra, novedades });
+    calculo = calcularPagoPorDias({ dias, valorDia, horasExtra, valorHoraExtra, novedades, otrosPagos });
   } catch (error) {
     if (error instanceof BadRequestException) throw new BadRequestException(`${pago.trabajador.nombre}: ${error.message}`);
     throw error;
@@ -127,13 +131,14 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
     valorDia: valorDia.toString(),
     horasExtra: horasExtra.toString(),
     valorHoraExtra: valorHoraExtra.toString(),
+    valorOtrosPagos: calculo.valorOtrosPagos.toString(),
     valorDevengado: calculo.valorDevengado.toString(),
     valorPagado: calculo.valorPagado.toString(),
     observaciones,
     fechaPago: formatearFechaISO(fechaPago),
     medioPago,
     cuentaId,
-    novedades: ordenarNovedades(novedades.map((n) => ({ tipo: n.tipo, valor: n.valor.toString(), descripcion: n.descripcion ?? '' }))),
+    novedades: ordenarNovedades([...novedades, ...otrosPagos].map((n) => ({ tipo: n.tipo, valor: n.valor.toString(), descripcion: n.descripcion ?? '' }))),
   };
   if (JSON.stringify(antes) === JSON.stringify(despues)) {
     throw new BadRequestException('No hay nada que corregir: los datos son los mismos del pago');
@@ -164,14 +169,15 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
       horasExtra,
       valorHoraExtra,
       valorHorasExtra: calculo.valorHorasExtra,
+      valorOtrosPagos: calculo.valorOtrosPagos,
       valorDevengado: calculo.valorDevengado,
       valorPagado: calculo.valorPagado,
       observaciones: observaciones || null,
       fechaPago,
       medioPago,
       cuentaId,
-      ...(dto.novedades !== undefined
-        ? { novedades: { deleteMany: {}, create: novedades.map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion })) } }
+      ...(dto.novedades !== undefined || dto.otrosPagos !== undefined
+        ? { novedades: { deleteMany: {}, create: [...novedades, ...otrosPagos].map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion })) } }
         : {}),
     },
   });

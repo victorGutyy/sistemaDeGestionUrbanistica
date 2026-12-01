@@ -18,6 +18,9 @@ const ETIQUETA_NOVEDAD: Record<string, string> = {
   DESCUENTO: 'Descuento',
   INCAPACIDAD: 'Incapacidad',
   ANTICIPO: 'Anticipo',
+  PRIMA_SERVICIOS: 'Prima de servicios',
+  BONIFICACION: 'Bonificación',
+  OTRO_PAGO: 'Otro pago',
 }
 
 export function TrabajadorDetallePage() {
@@ -151,6 +154,7 @@ export function TrabajadorDetallePage() {
                         {pago.novedades.map((novedad) => (
                           <li key={novedad.id} className="text-xs text-slate-600">
                             {ETIQUETA_NOVEDAD[novedad.tipo]}: {formatearCOP(novedad.valor)}
+                            {novedad.descripcion && ['PRIMA_SERVICIOS', 'BONIFICACION', 'OTRO_PAGO'].includes(novedad.tipo) ? ` (${novedad.descripcion})` : ''}
                           </li>
                         ))}
                       </ul>

@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsDecimal, IsEnum, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { MedioPago } from '../../generated/prisma/enums.js';
 import { CrearNovedadDto } from './crear-novedad.dto.js';
+import { MAXIMO_OTROS_PAGOS_POR_PAGO, OtroPagoDto } from './otro-pago.dto.js';
 
 // Cuántos trabajadores caben en una sola liquidación (una obra y una quincena). Es un tope de digitación.
 export const MAXIMO_PAGOS_POR_LIQUIDACION = 100;
@@ -39,6 +40,15 @@ export class PagoQuincenaDto {
   @ValidateNested({ each: true })
   @Type(() => CrearNovedadDto)
   novedades?: CrearNovedadDto[];
+
+  // CC-10: otros pagos (prima de servicios, bonificación u otro): SUMAN al pago y al costo de la obra. Con otros pagos, los días pueden ser 0
+  // (un pago "aparte", solo con la prima o la bonificación).
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAXIMO_OTROS_PAGOS_POR_PAGO)
+  @ValidateNested({ each: true })
+  @Type(() => OtroPagoDto)
+  otrosPagos?: OtroPagoDto[];
 
   @IsOptional()
   @IsString()

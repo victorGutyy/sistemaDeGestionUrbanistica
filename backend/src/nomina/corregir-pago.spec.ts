@@ -209,3 +209,72 @@ describe('corregirPagoEnTx (CC-09, corregir un pago ya liquidado)', () => {
     expect(registro.despues).toMatchObject({ dias: '12', valorDevengado: '720000', valorPagado: '620000', observaciones: 'se corrigió', motivo: MOTIVO });
   });
 });
+
+describe('corregirPagoEnTx: otros pagos (CC-10)', () => {
+  let tx: ReturnType<typeof crearTxFalso>;
+  const corregir = (cambios: Partial<CorregirPagoNominaDto> = {}) => corregirPagoEnTx(tx as never, 'pago-1', { motivo: MOTIVO, ...cambios }, USUARIO);
+  const prima = { id: 'n-2', pagoId: 'pago-1', tipo: TipoNovedad.PRIMA_SERVICIOS, valor: D('300000'), descripcion: 'Prima de junio' };
+
+  beforeEach(() => {
+    tx = crearTxFalso();
+    // Un pago con 10 días ($600.000), una prima de $300.000 (valorOtrosPagos) y un anticipo de $100.000.
+    tx.pagoNomina.findUnique.mockResolvedValue(
+      pagoBase({ valorOtrosPagos: D('300000'), valorDevengado: D('900000'), valorPagado: D('800000'), novedades: [...pagoBase().novedades, prima] }),
+    );
+  });
+
+  it('corregir solo los días conserva la prima y el anticipo guardados', async () => {
+    await corregir({ dias: '12' });
+    const datos = tx.pagoNomina.update.mock.calls[0][0].data;
+    expect(datos.valorOtrosPagos.toString()).toBe('300000');
+    expect(datos.valorDevengado.toString()).toBe('1020000'); // 12 x 60.000 + 300.000
+    expect(datos.valorPagado.toString()).toBe('920000');
+    expect(datos.novedades).toBeUndefined();
+  });
+
+  it('enviar otros pagos reemplaza SOLO los otros pagos y conserva el anticipo', async () => {
+    await corregir({ otrosPagos: [{ tipo: TipoNovedad.BONIFICACION, valor: '50000' }] });
+    const datos = tx.pagoNomina.update.mock.calls[0][0].data;
+    expect(datos.valorOtrosPagos.toString()).toBe('50000');
+    expect(datos.valorDevengado.toString()).toBe('650000');
+    expect(datos.valorPagado.toString()).toBe('550000');
+    expect(datos.novedades.deleteMany).toEqual({});
+    expect(datos.novedades.create).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ tipo: TipoNovedad.ANTICIPO, valor: D('100000') }),
+        expect.objectContaining({ tipo: TipoNovedad.BONIFICACION, valor: D('50000') }),
+      ]),
+    );
+    expect(datos.novedades.create).toHaveLength(2);
+  });
+
+  it('enviar novedades reemplaza solo las restas y conserva la prima', async () => {
+    await corregir({ novedades: [] });
+    const datos = tx.pagoNomina.update.mock.calls[0][0].data;
+    expect(datos.valorOtrosPagos.toString()).toBe('300000');
+    expect(datos.valorPagado.toString()).toBe('900000');
+    expect(datos.novedades.create).toEqual([expect.objectContaining({ tipo: TipoNovedad.PRIMA_SERVICIOS })]);
+  });
+
+  it('otrosPagos [] quita la prima', async () => {
+    await corregir({ otrosPagos: [] });
+    const datos = tx.pagoNomina.update.mock.calls[0][0].data;
+    expect(datos.valorOtrosPagos.toString()).toBe('0');
+    expect(datos.valorDevengado.toString()).toBe('600000');
+  });
+
+  it('un pago aparte (cero días) se puede corregir y no se rechaza como anterior a la nómina por obra', async () => {
+    tx.pagoNomina.findUnique.mockResolvedValue(pagoBase({ dias: D('0'), valorDia: D('0'), valorDevengado: D('300000'), valorOtrosPagos: D('300000'), valorPagado: D('300000'), novedades: [prima] }));
+    await corregir({ otrosPagos: [{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '350000' }] });
+    const datos = tx.pagoNomina.update.mock.calls[0][0].data;
+    expect(datos.valorDevengado.toString()).toBe('350000');
+    expect(datos.valorPagado.toString()).toBe('350000');
+  });
+
+  it('la auditoría deja los otros pagos de antes y de después', async () => {
+    await corregir({ otrosPagos: [{ tipo: TipoNovedad.PRIMA_SERVICIOS, valor: '320000', descripcion: 'Prima de junio' }] });
+    const registro = auditoriaDe(tx.registroAuditoria.create, 'NOMINA_CORREGIR_PAGO');
+    expect(registro.antes).toMatchObject({ valorOtrosPagos: '300000' });
+    expect(registro.despues).toMatchObject({ valorOtrosPagos: '320000' });
+  });
+});
