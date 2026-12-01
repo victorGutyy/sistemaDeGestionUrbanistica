@@ -116,7 +116,7 @@ export const CATALOGO_REPORTES: DefinicionReporte[] = [
   {
     clave: 'mano-de-obra',
     titulo: 'Costo de mano de obra por obra y quincena',
-    descripcion: 'Lo que cuesta la nómina a cada obra (lo devengado), lo pagado y el detalle de cada trabajador, por quincena. Las fechas son las del pago.',
+    descripcion: 'Lo que cuesta la nómina a cada obra (lo devengado), lo pagado, el consolidado de cada trabajador en todas las obras (con alertas de posibles dobles liquidaciones) y el detalle de cada pago, por quincena. Las fechas son las del pago.',
     filtros: [DESDE, HASTA, PROYECTO],
     permisosExtra: [PERMISOS.NOMINA_VER],
     // Muestra cuánto ganó cada trabajador: solo para quien ve la nómina de toda la empresa.

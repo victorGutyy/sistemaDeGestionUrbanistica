@@ -659,13 +659,14 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 |---|---|---|---|
 | RF-PER-25 | **Registrar un trabajador nuevo sin salir de "Liquidar quincena"**: la misma ficha del alta normal en una ventana dentro de la liquidación; al guardarlo entra a la liquidación y lo ya digitado no se pierde | Debe | 2 |
 | RF-PER-26 | **Corregir un pago de nómina ya liquidado por obra** (días, valor día, horas extra, anticipo, descuento y demás novedades, observaciones, fecha, medio y cuenta de pago), con motivo obligatorio, recálculo con la misma fórmula, revisión del cierre de caja y auditoría de lo anterior y lo nuevo; con una pantalla de **Liquidaciones** (una por obra y quincena, con sus totales) y desde ella el acceso a corregir cada pago y a agregar a quien faltó. Lo hacen el gerente y el administrador (`nomina.gestionar`); lo ven quienes tienen `nomina.ver` | Debe | 2 |
+| RF-PER-27 | **Consolidado por trabajador** en el reporte de costo de mano de obra: un renglón por trabajador con sus pagos de todas las obras en el período (obras, número de pagos, días, devengado, anticipos y descuentos, pagado), con una columna **Revisar** que marca quién tiene más días de los que tiene su período o dos pagos de la misma obra con períodos que se cruzan, como señal de una posible doble liquidación; en pantalla, PDF y Excel (`nomina.ver`, solo alcance total) | Debe | 2 |
 
 **Reglas de negocio.**
 - Solo se corrigen pagos liquidados por obra (con días); un pago anterior a CC-05 no se corrige aquí. No cambian el trabajador, la obra ni el período del pago.
 - Lo que no se envía no cambia; si se envían novedades, **reemplazan** las del pago (lo anterior queda en la auditoría). El pago no puede quedar negativo ni sin cambios.
 - No se corrige un pago cuya fecha de pago —la actual o la nueva— cae en un cierre de caja cerrado o aprobado, ni uno de una obra finalizada. Se avisa (sin impedir guardar) si los días del trabajador en varias obras superan los del período.
 - Las finanzas de la obra, el costo por obra, el flujo de caja y el reporte de egresos leen los pagos, así que muestran lo corregido sin más pasos.
-- Un trabajador que faltó se agrega con "Liquidar quincena" sobre la misma obra y quincena (el sistema solo impide repetir al mismo trabajador).
+- Un trabajador que faltó se agrega con "Liquidar quincena" sobre la misma obra y quincena (el sistema solo impide repetir al mismo trabajador en un período IDÉNTICO: dos pagos de la misma obra con fechas distintas que se cruzan no se bloquean todavía, pero el consolidado por trabajador (RF-PER-27) los marca para revisar).
 
 **No se incluye.** Anular un pago o quitar a un trabajador incluido por error, ni mover una liquidación a otro período u obra: hoy no existe anulación de pagos de nómina. Es el siguiente paso si el cliente lo necesita (exigiría una migración aditiva con estado, motivo y quién lo anuló, y que caja, finanzas y reportes ignoren los anulados). Mientras tanto, una fecha en un cierre cerrado no admite corrección.
 

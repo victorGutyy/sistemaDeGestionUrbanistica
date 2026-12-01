@@ -1,6 +1,7 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import { formatearDiaDDMMAAAA } from '../../cierres-caja/periodo.js';
 import { pesos, recortarDetalle, type FilaReporte, type SeccionReporte } from '../modelo.js';
+import { consolidarPorTrabajador } from './consolidado-trabajador.js';
 import { NOMBRE_SIN_PROYECTO } from './egresos.js';
 
 // Costo de mano de obra por obra y quincena (CC-05, RF-PER-10). Una fila por pago de nómina.
@@ -139,6 +140,54 @@ export function construirManoDeObra(pagos: PagoManoDeObra[]): SeccionReporte[] {
     totales: totales(),
   };
 
+  // Un renglón por trabajador con todas sus obras juntas: lo que sirve para ver a cada persona en la quincena y descubrir una doble liquidación.
+  const consolidadas = consolidarPorTrabajador(pagos);
+  const consolidado = recortarDetalle(
+    consolidadas.map(
+      (c): FilaReporte => ({
+        trabajador: c.trabajador,
+        cargo: c.cargo,
+        obras: c.obras,
+        pagos: c.pagos,
+        dias: textoDias(c.dias),
+        devengado: pesos(c.devengado),
+        descontado: pesos(c.descontado),
+        pagado: pesos(c.pagado),
+        revisar: c.alertas.length > 0 ? c.alertas.join(' · ') : null,
+      }),
+    ),
+  );
+  const porRevisar = consolidadas.filter((c) => c.alertas.length > 0).length;
+  const consolidadoPorTrabajador: SeccionReporte = {
+    titulo: 'Consolidado por trabajador (todas las obras)',
+    nota: 'Un renglón por trabajador con sus pagos de todas las obras. Arriba salen quienes hay que revisar: más días de los que tiene el período, o dos pagos de la misma obra con períodos que se cruzan (señal de una posible doble liquidación). Los pagos sin obra ni días no entran en esa revisión.',
+    columnas: [
+      { clave: 'trabajador', encabezado: 'Trabajador', tipo: 'texto', peso: 2.4 },
+      // Las alertas van justo después del nombre para que se vean sin deslizar la tabla.
+      { clave: 'revisar', encabezado: 'Revisar', tipo: 'texto', peso: 2.4 },
+      { clave: 'obras', encabezado: 'Obras', tipo: 'texto', peso: 2.2 },
+      { clave: 'cargo', encabezado: 'Cargo', tipo: 'texto', peso: 1.3 },
+      { clave: 'pagos', encabezado: 'Pagos', tipo: 'entero', peso: 0.6 },
+      { clave: 'dias', encabezado: 'Días', tipo: 'texto', peso: 0.7, alineacion: 'derecha' },
+      { clave: 'devengado', encabezado: 'Devengado', tipo: 'pesos', peso: 1.2 },
+      { clave: 'descontado', encabezado: 'Anticipos y desc.', tipo: 'pesos', peso: 1.2 },
+      { clave: 'pagado', encabezado: 'Pagado', tipo: 'pesos', peso: 1.2 },
+    ],
+    filas: consolidado.filas,
+    filasTotales: consolidado.filasTotales,
+    totales: {
+      trabajador: 'Total',
+      cargo: null,
+      obras: null,
+      pagos: total.pagos,
+      dias: textoDias(total.dias),
+      devengado: pesos(total.devengado),
+      descontado: pesos(total.descontado),
+      pagado: pesos(total.pagado),
+      revisar: porRevisar > 0 ? `${porRevisar} por revisar` : null,
+    },
+  };
+
   const detalle = recortarDetalle(
     [...pagos]
       .sort((a, b) => (a.proyecto ?? '￿').localeCompare(b.proyecto ?? '￿', 'es') || b.periodoInicio.localeCompare(a.periodoInicio) || a.trabajador.localeCompare(b.trabajador, 'es'))
@@ -175,5 +224,5 @@ export function construirManoDeObra(pagos: PagoManoDeObra[]): SeccionReporte[] {
     filasTotales: detalle.filasTotales,
   };
 
-  return [porObra, porQuincena, porTrabajador];
+  return [porObra, porQuincena, consolidadoPorTrabajador, porTrabajador];
 }

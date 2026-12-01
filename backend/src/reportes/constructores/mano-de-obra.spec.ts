@@ -36,10 +36,15 @@ const PAGOS: PagoManoDeObra[] = [
 ];
 
 describe('construirManoDeObra (RF-PER-10)', () => {
-  const [porObra, porQuincena, porTrabajador] = construirManoDeObra(PAGOS);
+  const [porObra, porQuincena, consolidado, porTrabajador] = construirManoDeObra(PAGOS);
 
-  it('arma tres secciones: por obra, por obra y quincena, y el detalle por trabajador', () => {
-    expect(construirManoDeObra(PAGOS).map((s) => s.titulo)).toEqual(['Costo de la mano de obra por obra', 'Costo por obra y quincena', 'Detalle por trabajador']);
+  it('arma cuatro secciones: por obra, por obra y quincena, el consolidado por trabajador y el detalle de cada pago', () => {
+    expect(construirManoDeObra(PAGOS).map((s) => s.titulo)).toEqual([
+      'Costo de la mano de obra por obra',
+      'Costo por obra y quincena',
+      'Consolidado por trabajador (todas las obras)',
+      'Detalle por trabajador',
+    ]);
   });
 
   it('por obra: trabajadores distintos, pagos, días, costo, descontado y pagado, con la obra general al final', () => {
@@ -77,20 +82,27 @@ describe('construirManoDeObra (RF-PER-10)', () => {
     expect(carla).toMatchObject({ proyecto: NOMBRE_SIN_PROYECTO, dias: '—', valorDia: null, horasExtra: null, devengado: '250000' });
   });
 
+  it('el consolidado trae un renglón por trabajador con todas sus obras, días y totales, y su total cuadra con el de las obras', () => {
+    expect(consolidado.filas.map((f) => f.trabajador).sort()).toEqual(['Ana Inventada', 'Beto Inventado', 'Carla Inventada']);
+    expect(consolidado.filas.find((f) => f.trabajador === 'Ana Inventada')).toMatchObject({ obras: 'Obra Dos, Obra Uno', pagos: 3, dias: '27', devengado: '1620000', pagado: '1620000' });
+    expect(consolidado.filas.find((f) => f.trabajador === 'Carla Inventada')).toMatchObject({ obras: NOMBRE_SIN_PROYECTO, pagos: 1, dias: '0' });
+    expect(consolidado.totales).toMatchObject({ trabajador: 'Total', pagos: 5, dias: '34,5', devengado: '2581000', descontado: '100000', pagado: '2481000' });
+  });
+
   it('lo descontado nunca es negativo (un pago puede salir por encima del devengado en datos antiguos)', () => {
     const [seccion] = construirManoDeObra([pago({ devengado: D(500000), pagado: D(520000) })]);
     expect(seccion.filas[0]).toMatchObject({ descontado: '0' });
   });
 
-  it('sin pagos las tres secciones salen vacías y con totales en cero', () => {
+  it('sin pagos las cuatro secciones salen vacías y con totales en cero', () => {
     const secciones = construirManoDeObra([]);
-    expect(secciones.map((s) => s.filas.length)).toEqual([0, 0, 0]);
+    expect(secciones.map((s) => s.filas.length)).toEqual([0, 0, 0, 0]);
     expect(secciones[0].totales).toMatchObject({ trabajadores: 0, pagos: 0, devengado: '0', pagado: '0' });
   });
 
   it('el detalle se recorta si es muy largo y lo dice', () => {
     const muchos = Array.from({ length: 5001 }, (_, i) => pago({ trabajadorId: `t-${i}` }));
-    const detalle = construirManoDeObra(muchos)[2];
+    const detalle = construirManoDeObra(muchos)[3];
     expect(detalle.filas).toHaveLength(5000);
     expect(detalle.filasTotales).toBe(5001);
   });
@@ -131,7 +143,7 @@ describe('el reporte de mano de obra se puede descargar en PDF y en Excel', () =
   it('el Excel trae una hoja por sección con los valores en pesos como números', async () => {
     const libro = new ExcelJS.Workbook();
     await libro.xlsx.load((await generarExcelReporte(reporte, empresa)) as unknown as ExcelJS.Buffer);
-    expect(libro.worksheets).toHaveLength(4); // portada + 3 secciones
+    expect(libro.worksheets).toHaveLength(5); // portada + 4 secciones
   });
 });
 

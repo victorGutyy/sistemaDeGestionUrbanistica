@@ -163,7 +163,12 @@ describe('ReportesService', () => {
       await expect(service.generar('mano-de-obra', {}, GERENTE)).rejects.toBeInstanceOf(ForbiddenException);
       await expect(service.generar('mano-de-obra', {}, { ...SOCIO, permisos: [...SOCIO.permisos, 'nomina.ver'] })).rejects.toBeInstanceOf(ForbiddenException);
       const reporte = await service.generar('mano-de-obra', {}, conNomina);
-      expect(reporte.secciones.map((s) => s.titulo)).toEqual(['Costo de la mano de obra por obra', 'Costo por obra y quincena', 'Detalle por trabajador']);
+      expect(reporte.secciones.map((s) => s.titulo)).toEqual([
+        'Costo de la mano de obra por obra',
+        'Costo por obra y quincena',
+        'Consolidado por trabajador (todas las obras)',
+        'Detalle por trabajador',
+      ]);
     });
 
     it('el flujo de caja exige las fechas y trae todo lo anterior al rango para el saldo inicial', async () => {
