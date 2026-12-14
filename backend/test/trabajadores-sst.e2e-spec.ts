@@ -101,13 +101,54 @@ describe('Trabajadores y SST por rol, con los guardas reales (e2e)', () => {
       await como('CONTRATISTA').get('/configuracion').expect(403);
     });
 
-    it('no edita trabajadores, no afilia, no cambia la configuración ni adjunta contratos', async () => {
+    it('no edita la ficha de nómina, no cambia la configuración ni adjunta contratos', async () => {
       await como('CONTRATISTA').patch(`/trabajadores/${trabajadorId}`).send({ cargo: 'Gerente' }).expect(403);
       await como('CONTRATISTA').post(`/trabajadores/${trabajadorId}/retiro`).send({ fechaRetiro: '2026-06-30', motivo: 'Prueba de permisos' }).expect(403);
-      await como('CONTRATISTA').post(`/trabajadores/${trabajadorId}/afiliaciones`).send({ tipo: 'EPS', entidadId: ID_AJENO, fechaInicio: '2026-02-01' }).expect(403);
       await como('CONTRATISTA').post('/seguridad-social/entidades').send({ tipo: 'EPS', nombre: 'No debería crearse' }).expect(403);
       const pdf = Buffer.from('%PDF-1.4\nprueba');
       await como('CONTRATISTA').post(`/trabajadores/${trabajadorId}/documentos`).field('tipo', 'CONTRATO').attach('documento', pdf, 'contrato.pdf').expect(403);
+    });
+  });
+
+  // CC-11 (RF-PER-30 y 31): el módulo SST maneja las afiliaciones y los datos personales, pero nunca los de nómina. Solo
+  // se envían peticiones que el servidor rechaza, para no dejar afiliaciones ni auditoría.
+  describe('afiliaciones y datos del trabajador desde SST (CC-11)', () => {
+    const fechas = { fechaInicio: '2026-02-01', motivo: 'Fecha real del certificado' };
+
+    it('el contratista SST pasa la puerta de afiliar, cerrar y corregir (la entidad o la afiliación no existe: 404)', async () => {
+      await como('CONTRATISTA').post(`/trabajadores/${trabajadorId}/afiliaciones`).send({ tipo: 'EPS', entidadId: ID_AJENO, fechaInicio: '2026-02-01' }).expect(404);
+      await como('CONTRATISTA').post(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}/cerrar`).send({ fechaFin: '2026-08-31' }).expect(404);
+      await como('CONTRATISTA').patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send(fechas).expect(404);
+    });
+
+    it('el administrador y el gerente también corrigen fechas', async () => {
+      await como('ADMINISTRADOR').patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send(fechas).expect(404);
+      await como('GERENTE').patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send(fechas).expect(404);
+    });
+
+    it('consulta, con o sin límite de proyecto, no afilia, no cierra, no corrige ni edita datos', async () => {
+      for (const quien of ['CONSULTA', 'CONSULTA_LIMITADA']) {
+        await como(quien).post(`/trabajadores/${trabajadorId}/afiliaciones`).send({ tipo: 'EPS', entidadId: ID_AJENO, fechaInicio: '2026-02-01' }).expect(403);
+        await como(quien).post(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}/cerrar`).send({ fechaFin: '2026-08-31' }).expect(403);
+        await como(quien).patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send(fechas).expect(403);
+        await como(quien).patch(`/trabajadores/${trabajadorId}/datos-sst`).send({ celular: '3000000000' }).expect(403);
+      }
+    });
+
+    it('corregir exige el motivo y fechas bien escritas', async () => {
+      await como('CONTRATISTA').patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send({ fechaInicio: '2026-02-01' }).expect(400);
+      await como('CONTRATISTA').patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send({ fechaInicio: '01/02/2026', motivo: 'Fecha real' }).expect(400);
+      await como('CONTRATISTA').patch(`/trabajadores/${trabajadorId}/afiliaciones/${ID_AJENO}`).send({ ...fechas, entidadId: ID_AJENO }).expect(400);
+    });
+
+    it('los datos básicos que edita SST nunca incluyen salario, valor día, banco, contrato, ingreso ni documento', async () => {
+      for (const campo of [{ salarioBase: '9999999' }, { valorDia: '99999' }, { banco: 'Banco Inventado' }, { numeroCuenta: '123' }, { tipoContrato: 'FIJO' }, { fechaIngreso: '2026-01-02' }, { documento: 'otro' }, { cargoNominaId: ID_AJENO }]) {
+        await como('CONTRATISTA').patch(`/trabajadores/${trabajadorId}/datos-sst`).send(campo).expect(400);
+      }
+    });
+
+    it('un trabajador que no existe responde 404 al editar sus datos básicos', async () => {
+      await como('CONTRATISTA').patch(`/trabajadores/${ID_AJENO}/datos-sst`).send({ celular: '3000000000' }).expect(404);
     });
   });
 

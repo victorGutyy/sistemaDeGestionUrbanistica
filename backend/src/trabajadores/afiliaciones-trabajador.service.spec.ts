@@ -134,3 +134,58 @@ describe('AfiliacionesTrabajadorService.cerrar', () => {
     expect(m.tablas.afiliacionTrabajador.findFirst.mock.calls[2][0].where).toEqual({ id: 'af-ajena', trabajadorId: 't-1' });
   });
 });
+
+describe('AfiliacionesTrabajadorService.corregir (CC-11, RF-PER-30)', () => {
+  const VIGENTE = { id: 'af-1', trabajadorId: 't-1', tipo: 'EPS', fechaInicio: new Date(2026, 11, 14), fechaFin: null, entidad: { nombre: 'Salud Inventada A' } };
+  const datos = { fechaInicio: '2026-08-04', motivo: 'Fecha real del certificado' };
+
+  function montarCorreccion(otras: object[] = []) {
+    const m = montar();
+    m.tablas.afiliacionTrabajador.findFirst.mockResolvedValue(VIGENTE);
+    m.tablas.afiliacionTrabajador.findMany.mockResolvedValue(otras);
+    return m;
+  }
+
+  it('pone la fecha real de afiliación sin cambiar la entidad y lo audita con el motivo y las fechas de antes y después', async () => {
+    const m = montarCorreccion();
+    await m.servicio.corregir('t-1', 'af-1', datos, usuarioDePrueba());
+
+    expect(m.tablas.afiliacionTrabajador.update.mock.calls[0][0]).toMatchObject({ where: { id: 'af-1' }, data: { fechaInicio: new Date(2026, 7, 4), fechaFin: null } });
+    expect(m.tablas.afiliacionTrabajador.create).not.toHaveBeenCalled();
+    const registro = auditoriaDe(m.tablas.registroAuditoria.create, 'TRABAJADOR_AFILIACION_CORREGIR');
+    expect(registro.antes).toMatchObject({ afiliacionId: 'af-1', fechaInicio: new Date(2026, 11, 14).toISOString() });
+    expect(registro.despues).toMatchObject({ fechaInicio: new Date(2026, 7, 4).toISOString(), motivo: 'Fecha real del certificado' });
+    expect(registro.resumen).toMatch(/Fecha real del certificado/);
+  });
+
+  it('compara solo con las afiliaciones del mismo tipo del mismo trabajador', async () => {
+    const m = montarCorreccion();
+    await m.servicio.corregir('t-1', 'af-1', datos, usuarioDePrueba());
+    expect(m.tablas.afiliacionTrabajador.findMany.mock.calls[0][0].where).toEqual({ trabajadorId: 't-1', tipo: 'EPS', id: { not: 'af-1' } });
+  });
+
+  it('una fecha que se cruza con otra afiliación del tipo se rechaza (409) y no se escribe nada', async () => {
+    const m = montarCorreccion([{ id: 'af-0', fechaInicio: new Date(2026, 0, 15), fechaFin: new Date(2026, 11, 13) }]);
+    await expect(m.servicio.corregir('t-1', 'af-1', datos, usuarioDePrueba())).rejects.toBeInstanceOf(ConflictException);
+    expect(m.tablas.afiliacionTrabajador.update).not.toHaveBeenCalled();
+    expect(m.tablas.registroAuditoria.create).not.toHaveBeenCalled();
+  });
+
+  it('antes del ingreso del trabajador se rechaza', async () => {
+    const m = montarCorreccion();
+    await expect(m.servicio.corregir('t-1', 'af-1', { ...datos, fechaInicio: '2025-12-01' }, usuarioDePrueba())).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('exige el motivo (no en blanco) y una fecha válida', async () => {
+    const m = montarCorreccion();
+    await expect(m.servicio.corregir('t-1', 'af-1', { ...datos, motivo: '  ' }, usuarioDePrueba())).rejects.toBeInstanceOf(BadRequestException);
+    await expect(m.servicio.corregir('t-1', 'af-1', { ...datos, fechaInicio: '2026-13-45' }, usuarioDePrueba())).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('una afiliación de otro trabajador o inexistente da 404', async () => {
+    const m = montarCorreccion();
+    m.tablas.afiliacionTrabajador.findFirst.mockResolvedValue(null);
+    await expect(m.servicio.corregir('t-1', 'af-ajena', datos, usuarioDePrueba())).rejects.toBeInstanceOf(NotFoundException);
+    expect(m.tablas.afiliacionTrabajador.findFirst.mock.calls[0][0].where).toEqual({ id: 'af-ajena', trabajadorId: 't-1' });
+  });
+});

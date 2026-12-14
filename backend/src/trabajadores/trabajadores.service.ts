@@ -7,7 +7,7 @@ import { EstadoTrabajador, TipoDocumentoTrabajador, TipoEntidadSS } from '../gen
 import { PrismaService } from '../prisma/prisma.service.js';
 import { auxilioTransporteAplica, auxilioTransporteDe } from '../seguridad-social/calculos.js';
 import { calcularAlertas } from './alertas-sst.js';
-import { ActualizarTrabajadorDto, AutorizacionSaludDto, RetirarTrabajadorDto } from './dto/actualizar-trabajador.dto.js';
+import { ActualizarDatosSstDto, ActualizarTrabajadorDto, AutorizacionSaludDto, RetirarTrabajadorDto } from './dto/actualizar-trabajador.dto.js';
 import { CrearTrabajadorDto } from './dto/crear-trabajador.dto.js';
 import { tiposDocumentoVisibles } from './documentos-visibles.js';
 
@@ -262,6 +262,13 @@ export class TrabajadoresService {
       });
       return actualizado;
     });
+  }
+
+  // Edición desde el módulo SST (CC-11, RF-PER-31): el DTO solo admite datos personales y de contacto y la respuesta es la
+  // ficha SST (sin salario ni datos bancarios). Reutiliza `actualizar`, así que valida y audita igual que nómina.
+  async actualizarDatosSst(id: string, dto: ActualizarDatosSstDto, usuario: UsuarioAutenticado) {
+    await this.actualizar(id, dto, usuario);
+    return this.fichaSst(id, usuario);
   }
 
   // El retiro no borra al trabajador: queda inactivo con la fecha y el motivo (RF-PER-17). Su historia se conserva.

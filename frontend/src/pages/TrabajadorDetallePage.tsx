@@ -100,7 +100,7 @@ export function TrabajadorDetallePage() {
         trabajadorId={trabajador.id}
         fechaIngreso={trabajador.fechaIngreso}
         afiliaciones={trabajador.afiliaciones}
-        puedeGestionar={puedeGestionar}
+        puedeGestionar={tiene(PERMISOS.SST_GESTIONAR)}
         onCambio={cargar}
       />
 

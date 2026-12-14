@@ -34,11 +34,62 @@ const formatoFecha = (fecha: Date) =>
 export function resolverCambioDeAfiliacion(vigente: AfiliacionVigente | null, nueva: AfiliacionNueva): ResultadoCambio {
   if (!vigente) return { ok: true, cerrar: null };
   if (vigente.entidadId === nueva.entidadId && vigente.claseRiesgoId === nueva.claseRiesgoId) {
-    return { ok: false, error: 'El trabajador ya tiene esa afiliación vigente' };
+    return { ok: false, error: 'El trabajador ya tiene esa afiliación vigente. Si solo hay que cambiar la fecha, usa Corregir fecha' };
   }
   if (nueva.fechaInicio.getTime() <= vigente.fechaInicio.getTime()) {
     return { ok: false, error: `La nueva afiliación debe empezar después de la actual, que empezó el ${formatoFecha(vigente.fechaInicio)}` };
   }
   const fechaFin = new Date(nueva.fechaInicio.getFullYear(), nueva.fechaInicio.getMonth(), nueva.fechaInicio.getDate() - 1);
   return { ok: true, cerrar: { id: vigente.id, fechaFin } };
+}
+
+export interface TramoDeAfiliacion {
+  id: string;
+  fechaInicio: Date;
+  fechaFin: Date | null;
+}
+
+export interface CorreccionDeFechas {
+  fechaInicio?: Date;
+  fechaFin?: Date;
+}
+
+export type ResultadoCorreccion = { ok: true; fechaInicio: Date; fechaFin: Date | null } | { ok: false; error: string };
+
+// Corregir las fechas de una afiliación ya registrada (CC-11, RF-PER-30): sirve para poner la fecha real en la que el
+// trabajador quedó afiliado. No cambia la entidad ni la clase de riesgo. La afiliación abierta sigue abierta (para
+// terminarla está "cerrar"). Las demás afiliaciones del mismo tipo no se tocan: si la fecha nueva se cruza con una de ellas,
+// se rechaza y se dice con cuál, para corregir primero esa.
+export function resolverCorreccionDeFechas(
+  afiliacion: TramoDeAfiliacion,
+  otrasDelMismoTipo: readonly TramoDeAfiliacion[],
+  fechaIngreso: Date,
+  cambios: CorreccionDeFechas,
+): ResultadoCorreccion {
+  if (cambios.fechaInicio === undefined && cambios.fechaFin === undefined) {
+    return { ok: false, error: 'Indica la fecha que quieres corregir' };
+  }
+  if (cambios.fechaFin !== undefined && afiliacion.fechaFin === null) {
+    return { ok: false, error: 'Esa afiliación sigue vigente: para ponerle fecha de fin usa Cerrar' };
+  }
+  const fechaInicio = cambios.fechaInicio ?? afiliacion.fechaInicio;
+  const fechaFin = cambios.fechaFin ?? afiliacion.fechaFin;
+  if (cambios.fechaInicio !== undefined && fechaInicio.getTime() < fechaIngreso.getTime()) {
+    return { ok: false, error: `La afiliación no puede empezar antes de la fecha de ingreso del trabajador (${formatoFecha(fechaIngreso)})` };
+  }
+  if (fechaFin && fechaFin.getTime() < fechaInicio.getTime()) {
+    return { ok: false, error: 'La fecha de fin no puede ser anterior al inicio de la afiliación' };
+  }
+  if (fechaInicio.getTime() === afiliacion.fechaInicio.getTime() && (fechaFin?.getTime() ?? null) === (afiliacion.fechaFin?.getTime() ?? null)) {
+    return { ok: false, error: 'Esa ya es la fecha registrada: no hay nada que corregir' };
+  }
+  for (const otra of otrasDelMismoTipo) {
+    const terminaAntes = otra.fechaFin !== null && otra.fechaFin.getTime() < fechaInicio.getTime();
+    const empiezaDespues = fechaFin !== null && otra.fechaInicio.getTime() > fechaFin.getTime();
+    if (!terminaAntes && !empiezaDespues) {
+      const rango = otra.fechaFin ? `del ${formatoFecha(otra.fechaInicio)} al ${formatoFecha(otra.fechaFin)}` : `desde el ${formatoFecha(otra.fechaInicio)}`;
+      return { ok: false, error: `Esas fechas se cruzan con otra afiliación del mismo tipo (${rango}): corrige primero esa` };
+    }
+  }
+  return { ok: true, fechaInicio, fechaFin };
 }

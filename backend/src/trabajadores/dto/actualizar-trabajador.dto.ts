@@ -107,3 +107,49 @@ export class AutorizacionSaludDto {
   @IsBoolean()
   autoriza!: boolean;
 }
+
+// Lo que puede corregir el módulo SST de un trabajador (CC-11, RF-PER-31): solo datos personales y de contacto. Salario,
+// valor día, cargo de nómina, datos bancarios, fechas de ingreso, tipo de contrato y documento NO están aquí: con
+// `forbidNonWhitelisted` el servidor rechaza cualquiera de ellos que llegue.
+export class ActualizarDatosSstDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  nombres?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  apellidos?: string;
+
+  @IsOptional()
+  @Matches(FORMATO_FECHA, { message: 'fechaNacimiento debe tener el formato YYYY-MM-DD' })
+  fechaNacimiento?: string;
+
+  @IsOptional()
+  @IsEnum(SexoTrabajador)
+  sexo?: SexoTrabajador;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  area?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  cargo?: string;
+
+  @IsOptional()
+  @IsString()
+  telefono?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  celular?: string;
+
+  @ValidateIf((dto: ActualizarDatosSstDto) => Boolean(dto.email))
+  @IsEmail()
+  email?: string;
+}

@@ -72,6 +72,7 @@ export const ACCIONES_AUDITORIA = {
   TRABAJADOR_AUTORIZACION_SALUD: 'Registró o retiró la autorización de datos de salud de un trabajador',
   TRABAJADOR_AFILIACION_REGISTRAR: 'Registró una afiliación de seguridad social',
   TRABAJADOR_AFILIACION_CERRAR: 'Cerró una afiliación de seguridad social',
+  TRABAJADOR_AFILIACION_CORREGIR: 'Corrigió las fechas de una afiliación de seguridad social',
   TRABAJADOR_DOCUMENTO_SUBIR: 'Adjuntó un documento a un trabajador',
   CIERRE_CREAR: 'Generó un cierre de caja',
   CIERRE_CERRAR: 'Cerró la caja',

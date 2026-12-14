@@ -705,3 +705,29 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 | Fórmula de la prima de servicios que usa la empresa (promedio del salario del semestre, días trabajados, base de liquidación) y si quiere que el sistema la calcule (paso 2), validada por su asesor laboral | RF-PER-28 |
 | En qué obra se carga la prima cuando el trabajador estuvo en varias durante el semestre (hoy se digita en la obra elegida) | RF-PER-28 |
 | Si la prima se paga con el mismo medio y fecha de la quincena o por separado (hoy ambas formas son posibles) | RF-PER-28 |
+
+### CC-11 · 14 de diciembre de 2026 · Fecha real de afiliación y más autonomía para el contratista SST
+
+**Origen.** Mientras se actualizaban los trabajadores, el contratista SST y el equipo notaron que no se podía poner la **fecha exacta de afiliación** a EPS y ARL: la pantalla proponía la fecha de hoy y, al intentar registrar la misma entidad con otra fecha, el sistema respondía "El trabajador ya tiene esa afiliación vigente". Además, registrar, cerrar o cambiar afiliaciones exigía el permiso de nómina, que el contratista no tiene: no podía mantener esa información él mismo.
+
+| ID | Requerimiento | Prioridad | Etapa |
+|---|---|---|---|
+| RF-PER-30 | **Corregir la fecha de una afiliación ya registrada** (la fecha de inicio y, en una cerrada, también la de fin) sin cambiar de entidad, con motivo obligatorio y auditoría de las fechas de antes y de después. Registrar, cambiar de entidad, cerrar y corregir afiliaciones pasa a ser del módulo SST (`sst.gestionar`: gerente, administrador y contratista SST) | Debe | 2 |
+| RF-PER-31 | **Corregir los datos personales y de contacto desde el módulo SST** (nombres, apellidos, fecha de nacimiento, sexo, cargo, área, celular, teléfono y correo), con la misma validación y auditoría de la edición de nómina. Nunca salario, valor día, cargo de nómina, banco, número de cuenta, fecha de ingreso, tipo de contrato ni documento: el servidor rechaza esos campos si llegan | Debe | 2 |
+
+**Reglas de negocio.**
+- Una fecha de inicio no puede ser anterior a la fecha de ingreso del trabajador ni cruzarse con otra afiliación del mismo tipo (el mensaje dice con cuál: se corrige primero esa). Una afiliación vigente no recibe fecha de fin por esta vía: para terminarla se usa Cerrar.
+- No hay migración: las afiliaciones ya tenían las dos fechas. La corrección no borra nada y la acción queda en la auditoría como `TRABAJADOR_AFILIACION_CORREGIR`.
+- No se agregan permisos al catálogo (siguen 46). Los datos de salud (`sst.diagnosticos_ver`) y los valores de ausentismo (`sst.valores_ver`) conservan sus restricciones; el contratista sigue sin ver ni subir contratos.
+- Pantallas: botón **Corregir fecha** en cada afiliación vigente y **Corregir fechas** en el historial (ficha SST y ficha de nómina); botón **Corregir datos** en la ficha SST.
+
+**No se incluye.** Crear trabajadores desde SST (el alta pide salario; para cargas masivas existe la carga desde Excel de SST, solo del gerente), editar fecha de ingreso o tipo de contrato desde SST (cambian qué afiliaciones se exigen y los cálculos de ausentismo; siguen en nómina), ver o subir contratos, y reacomodar automáticamente las fechas de las afiliaciones vecinas al corregir una.
+
+**Presupuesto.** Se tomó como dentro del presupuesto (aprobado por el desarrollador el 14/12/2026); a confirmar con el cliente.
+
+**Puntos por confirmar derivados de este cambio:**
+
+| Punto | Requerimientos afectados |
+|---|---|
+| Si el contratista SST debe poder registrar trabajadores nuevos (hoy no: el alta exige salario) | RF-PER-31 |
+| Si el contratista SST debe poder corregir la fecha de ingreso y el tipo de contrato (hoy solo nómina) | RF-PER-31 |

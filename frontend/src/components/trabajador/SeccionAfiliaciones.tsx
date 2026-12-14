@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   cerrarAfiliacion,
+  corregirAfiliacion,
   obtenerCatalogosSeguridadSocial,
   registrarAfiliacion,
   type AfiliacionTrabajador,
@@ -16,7 +17,7 @@ interface Props {
   // Fecha de ingreso del trabajador (la afiliación no puede empezar antes).
   fechaIngreso: string
   afiliaciones: AfiliacionTrabajador[]
-  // Quien gestiona el personal registra y cierra afiliaciones; los demás solo las consultan.
+  // Quien gestiona SST registra, cierra y corrige afiliaciones (CC-11); los demás solo las consultan.
   puedeGestionar: boolean
   // Se llama después de guardar, para que la pantalla vuelva a cargar la ficha.
   onCambio: () => void
@@ -28,6 +29,8 @@ type Accion = { tipo: TipoEntidadSS; modo: 'registrar' | 'cerrar'; afiliacion?: 
 export function SeccionAfiliaciones({ trabajadorId, fechaIngreso, afiliaciones, puedeGestionar, onCambio }: Props) {
   const [catalogos, setCatalogos] = useState<CatalogosSeguridadSocial | null>(null)
   const [accion, setAccion] = useState<Accion | null>(null)
+  // Afiliación cuya fecha se está corrigiendo (vigente o del historial).
+  const [corrigiendo, setCorrigiendo] = useState<AfiliacionTrabajador | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -42,6 +45,7 @@ export function SeccionAfiliaciones({ trabajadorId, fechaIngreso, afiliaciones, 
 
   function terminar() {
     setAccion(null)
+    setCorrigiendo(null)
     onCambio()
   }
 
@@ -75,10 +79,15 @@ export function SeccionAfiliaciones({ trabajadorId, fechaIngreso, afiliaciones, 
                   )}
                 </div>
                 {puedeGestionar && !editando && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button type="button" className={CLASE_BOTON_SECUNDARIO} onClick={() => setAccion({ tipo, modo: 'registrar' })}>
                       {actual ? 'Cambiar' : 'Registrar'}
                     </button>
+                    {actual && (
+                      <button type="button" className={CLASE_BOTON_SECUNDARIO} onClick={() => setCorrigiendo(actual)}>
+                        Corregir fecha
+                      </button>
+                    )}
                     {actual && (
                       <button type="button" className={CLASE_BOTON_SECUNDARIO} onClick={() => setAccion({ tipo, modo: 'cerrar', afiliacion: actual })}>
                         Cerrar
@@ -90,6 +99,9 @@ export function SeccionAfiliaciones({ trabajadorId, fechaIngreso, afiliaciones, 
 
               {editando && accion.modo === 'registrar' && catalogos && (
                 <FormularioRegistrar trabajadorId={trabajadorId} tipo={tipo} fechaIngreso={fechaIngreso} catalogos={catalogos} onListo={terminar} onCancelar={() => setAccion(null)} />
+              )}
+              {actual && corrigiendo?.id === actual.id && (
+                <FormularioCorregir trabajadorId={trabajadorId} afiliacion={actual} fechaIngreso={fechaIngreso} onListo={terminar} onCancelar={() => setCorrigiendo(null)} />
               )}
               {editando && accion.modo === 'registrar' && !catalogos && <p className="mt-2 text-sm text-slate-500">Cargando entidades…</p>}
               {editando && accion.modo === 'cerrar' && accion.afiliacion && (
@@ -112,6 +124,14 @@ export function SeccionAfiliaciones({ trabajadorId, fechaIngreso, afiliaciones, 
                   {' '}
                   · {formatearFecha(a.fechaInicio)} a {formatearFecha(a.fechaFin)}
                 </span>
+                {puedeGestionar && corrigiendo?.id !== a.id && (
+                  <button type="button" className="ml-2 text-xs font-medium text-blue-700 hover:underline" onClick={() => setCorrigiendo(a)}>
+                    Corregir fechas
+                  </button>
+                )}
+                {corrigiendo?.id === a.id && (
+                  <FormularioCorregir trabajadorId={trabajadorId} afiliacion={a} fechaIngreso={fechaIngreso} onListo={terminar} onCancelar={() => setCorrigiendo(null)} />
+                )}
               </li>
             ))}
           </ul>
@@ -192,6 +212,91 @@ function FormularioRegistrar({
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={enviando} className={CLASE_BOTON}>
           {enviando ? 'Guardando…' : 'Guardar afiliación'}
+        </button>
+        <button type="button" onClick={onCancelar} className={CLASE_BOTON_SECUNDARIO}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// Pone la fecha real de afiliación (o de fin, en una cerrada) sin cambiar de entidad; queda el motivo en la auditoría (CC-11).
+function FormularioCorregir({
+  trabajadorId,
+  afiliacion,
+  fechaIngreso,
+  onListo,
+  onCancelar,
+}: {
+  trabajadorId: string
+  afiliacion: AfiliacionTrabajador
+  fechaIngreso: string
+  onListo: () => void
+  onCancelar: () => void
+}) {
+  const inicioActual = fechaParaInput(afiliacion.fechaInicio)
+  const finActual = afiliacion.fechaFin ? fechaParaInput(afiliacion.fechaFin) : null
+  const [fechaInicio, setFechaInicio] = useState(inicioActual)
+  const [fechaFin, setFechaFin] = useState(finActual ?? '')
+  const [motivo, setMotivo] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    const payload: { fechaInicio?: string; fechaFin?: string; motivo: string } = { motivo: motivo.trim() }
+    if (fechaInicio !== inicioActual) payload.fechaInicio = fechaInicio
+    if (finActual !== null && fechaFin !== finActual) payload.fechaFin = fechaFin
+    if (payload.fechaInicio === undefined && payload.fechaFin === undefined) {
+      setError('Cambia alguna de las fechas para poder guardar')
+      return
+    }
+    setEnviando(true)
+    try {
+      await corregirAfiliacion(trabajadorId, afiliacion.id, payload)
+      onListo()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo corregir la fecha')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+      <Aviso error={error} />
+      <p className="text-sm text-slate-600">
+        Corrige la fecha de la afiliación a {afiliacion.entidad.nombre} sin cambiar de entidad. Queda en la auditoría con el motivo.
+      </p>
+      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Campo id={`corregir-inicio-${afiliacion.id}`} etiqueta="Afiliado desde" ayuda="La fecha real del certificado de afiliación.">
+          <input id={`corregir-inicio-${afiliacion.id}`} type="date" required min={fechaParaInput(fechaIngreso)} value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} className={CLASE_INPUT} />
+        </Campo>
+        {finActual !== null && (
+          <Campo id={`corregir-fin-${afiliacion.id}`} etiqueta="Última fecha afiliado">
+            <input id={`corregir-fin-${afiliacion.id}`} type="date" required min={fechaInicio} value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} className={CLASE_INPUT} />
+          </Campo>
+        )}
+        <div className="sm:col-span-2">
+          <Campo id={`corregir-motivo-${afiliacion.id}`} etiqueta="Motivo de la corrección">
+            <input
+              id={`corregir-motivo-${afiliacion.id}`}
+              required
+              minLength={3}
+              maxLength={300}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder="Ej.: fecha tomada del certificado de la EPS"
+              className={CLASE_INPUT}
+            />
+          </Campo>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <button type="submit" disabled={enviando} className={CLASE_BOTON}>
+          {enviando ? 'Guardando…' : 'Guardar fecha'}
         </button>
         <button type="button" onClick={onCancelar} className={CLASE_BOTON_SECUNDARIO}>
           Cancelar

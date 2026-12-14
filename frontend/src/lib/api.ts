@@ -1788,6 +1788,18 @@ export function registrarAfiliacion(trabajadorId: string, payload: RegistrarAfil
   return solicitar<AfiliacionTrabajador>(`/trabajadores/${trabajadorId}/afiliaciones`, { method: 'POST', body: JSON.stringify(payload) })
 }
 
+// Corrige la fecha real de afiliación (o de fin, en una cerrada) sin cambiar de entidad (CC-11, RF-PER-30).
+export function corregirAfiliacion(trabajadorId: string, afiliacionId: string, payload: { fechaInicio?: string; fechaFin?: string; motivo: string }) {
+  return solicitar<AfiliacionTrabajador>(`/trabajadores/${trabajadorId}/afiliaciones/${afiliacionId}`, { method: 'PATCH', body: JSON.stringify(payload) })
+}
+
+// Datos personales y de contacto desde el módulo SST (CC-11, RF-PER-31): nunca salario, banco ni contrato.
+export type ActualizarDatosSstPayload = Partial<Pick<DatosTrabajador, 'nombres' | 'apellidos' | 'fechaNacimiento' | 'sexo' | 'area' | 'cargo' | 'telefono' | 'celular' | 'email'>>
+
+export function actualizarDatosSst(id: string, payload: ActualizarDatosSstPayload) {
+  return solicitar<FichaTrabajadorSst>(`/trabajadores/${id}/datos-sst`, { method: 'PATCH', body: JSON.stringify(payload) })
+}
+
 export function cerrarAfiliacion(trabajadorId: string, afiliacionId: string, fechaFin: string) {
   return solicitar<AfiliacionTrabajador>(`/trabajadores/${trabajadorId}/afiliaciones/${afiliacionId}/cerrar`, { method: 'POST', body: JSON.stringify({ fechaFin }) })
 }

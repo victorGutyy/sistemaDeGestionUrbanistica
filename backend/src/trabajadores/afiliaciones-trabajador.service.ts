@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { registrarAuditoria } from '../auditoria/auditoria.js';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado.js';
-import { parsearFechaLocal } from '../common/fecha.util.js';
+import { formatearFechaISO, parsearFechaLocal } from '../common/fecha.util.js';
 import { TipoEntidadSS } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { resolverCambioDeAfiliacion } from './afiliaciones.js';
-import { CerrarAfiliacionDto, RegistrarAfiliacionDto } from './dto/afiliacion.dto.js';
+import { resolverCambioDeAfiliacion, resolverCorreccionDeFechas } from './afiliaciones.js';
+import { CerrarAfiliacionDto, CorregirAfiliacionDto, RegistrarAfiliacionDto } from './dto/afiliacion.dto.js';
 import { INCLUIR_AFILIACION } from './trabajadores.service.js';
 
 const ETIQUETA_TIPO: Record<TipoEntidadSS, string> = {
@@ -135,6 +135,56 @@ export class AfiliacionesTrabajadorService {
         despues: { afiliacionId, fechaFin },
       });
       return cerrada;
+    });
+  }
+
+  // Corrige la fecha de inicio (y, en una cerrada, la de fin) de una afiliación ya registrada (CC-11, RF-PER-30). No
+  // cambia la entidad: para eso se registra la nueva. Deja el motivo y las fechas de antes y de después en la auditoría.
+  async corregir(trabajadorId: string, afiliacionId: string, dto: CorregirAfiliacionDto, usuario: UsuarioAutenticado) {
+    const trabajador = await this.exigirTrabajador(trabajadorId);
+    const afiliacion = await this.prisma.afiliacionTrabajador.findFirst({ where: { id: afiliacionId, trabajadorId }, include: INCLUIR_AFILIACION });
+    if (!afiliacion) {
+      throw new NotFoundException(`No existe la afiliación ${afiliacionId} de este trabajador`);
+    }
+    const motivo = dto.motivo.trim();
+    if (motivo.length < 3) {
+      throw new BadRequestException('Escribe el motivo de la corrección');
+    }
+    // Una fecha imposible (2026-13-45) no da error al convertirla: se corre al mes siguiente. Por eso se compara de vuelta.
+    const aFecha = (texto: string | undefined) => {
+      if (texto === undefined) return undefined;
+      const fecha = parsearFechaLocal(texto);
+      if (Number.isNaN(fecha.getTime()) || formatearFechaISO(fecha) !== texto) {
+        throw new BadRequestException(`La fecha ${texto} no es válida`);
+      }
+      return fecha;
+    };
+    const fechaInicio = aFecha(dto.fechaInicio);
+    const fechaFin = aFecha(dto.fechaFin);
+    const otras = await this.prisma.afiliacionTrabajador.findMany({
+      where: { trabajadorId, tipo: afiliacion.tipo, id: { not: afiliacionId } },
+      select: { id: true, fechaInicio: true, fechaFin: true },
+    });
+    const plan = resolverCorreccionDeFechas(afiliacion, otras, trabajador.fechaIngreso, { fechaInicio, fechaFin });
+    if (!plan.ok) {
+      throw new ConflictException(plan.error);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const corregida = await tx.afiliacionTrabajador.update({
+        where: { id: afiliacionId },
+        data: { fechaInicio: plan.fechaInicio, fechaFin: plan.fechaFin },
+        include: INCLUIR_AFILIACION,
+      });
+      await registrarAuditoria(tx, {
+        usuario,
+        accion: 'TRABAJADOR_AFILIACION_CORREGIR',
+        entidad: 'TRABAJADOR',
+        entidadId: trabajadorId,
+        resumen: `Corrigió las fechas de la afiliación de ${trabajador.nombre} a ${ETIQUETA_TIPO[afiliacion.tipo]} ${afiliacion.entidad.nombre}: ${motivo}`,
+        antes: { afiliacionId, fechaInicio: afiliacion.fechaInicio, fechaFin: afiliacion.fechaFin },
+        despues: { afiliacionId, fechaInicio: plan.fechaInicio, fechaFin: plan.fechaFin, motivo },
+      });
+      return corregida;
     });
   }
 

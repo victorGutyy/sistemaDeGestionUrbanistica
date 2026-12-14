@@ -8,8 +8,8 @@ import type { UsuarioAutenticado } from '../auth/usuario-autenticado.js';
 import { TipoDocumentoTrabajador } from '../generated/prisma/enums.js';
 import { AfiliacionesTrabajadorService } from './afiliaciones-trabajador.service.js';
 import { DocumentosTrabajadorService } from './documentos-trabajador.service.js';
-import { CerrarAfiliacionDto, RegistrarAfiliacionDto } from './dto/afiliacion.dto.js';
-import { ActualizarTrabajadorDto, AutorizacionSaludDto, RetirarTrabajadorDto } from './dto/actualizar-trabajador.dto.js';
+import { CerrarAfiliacionDto, CorregirAfiliacionDto, RegistrarAfiliacionDto } from './dto/afiliacion.dto.js';
+import { ActualizarDatosSstDto, ActualizarTrabajadorDto, AutorizacionSaludDto, RetirarTrabajadorDto } from './dto/actualizar-trabajador.dto.js';
 import { CrearTrabajadorDto } from './dto/crear-trabajador.dto.js';
 import { TrabajadoresService } from './trabajadores.service.js';
 
@@ -87,7 +87,14 @@ export class TrabajadoresController {
     return this.trabajadoresService.registrarAutorizacionSalud(id, dto, usuario);
   }
 
-  // ---------- Afiliaciones (RF-PER-04): las ve el módulo SST, las mantiene quien gestiona el personal ----------
+  // Datos personales y de contacto desde el módulo SST (CC-11, RF-PER-31): sin salario, bancos ni contrato.
+  @Permiso(PERMISOS.SST_GESTIONAR)
+  @Patch(':id/datos-sst')
+  actualizarDatosSst(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarDatosSstDto, @CurrentUsuario() usuario: UsuarioAutenticado) {
+    return this.trabajadoresService.actualizarDatosSst(id, dto, usuario);
+  }
+
+  // ---------- Afiliaciones (RF-PER-04): las ve y las mantiene el módulo SST (CC-11, RF-PER-30) ----------
 
   @Permiso(PERMISOS.SST_VER)
   @Get(':id/afiliaciones')
@@ -95,13 +102,13 @@ export class TrabajadoresController {
     return this.afiliacionesService.listar(id);
   }
 
-  @Permiso(PERMISOS.NOMINA_GESTIONAR)
+  @Permiso(PERMISOS.SST_GESTIONAR)
   @Post(':id/afiliaciones')
   registrarAfiliacion(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RegistrarAfiliacionDto, @CurrentUsuario() usuario: UsuarioAutenticado) {
     return this.afiliacionesService.registrar(id, dto, usuario);
   }
 
-  @Permiso(PERMISOS.NOMINA_GESTIONAR)
+  @Permiso(PERMISOS.SST_GESTIONAR)
   @Post(':id/afiliaciones/:afiliacionId/cerrar')
   cerrarAfiliacion(
     @Param('id', ParseUUIDPipe) id: string,
@@ -110,6 +117,18 @@ export class TrabajadoresController {
     @CurrentUsuario() usuario: UsuarioAutenticado,
   ) {
     return this.afiliacionesService.cerrar(id, afiliacionId, dto, usuario);
+  }
+
+  // Corrige la fecha real de afiliación (o de fin) sin cambiar de entidad.
+  @Permiso(PERMISOS.SST_GESTIONAR)
+  @Patch(':id/afiliaciones/:afiliacionId')
+  corregirAfiliacion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('afiliacionId', ParseUUIDPipe) afiliacionId: string,
+    @Body() dto: CorregirAfiliacionDto,
+    @CurrentUsuario() usuario: UsuarioAutenticado,
+  ) {
+    return this.afiliacionesService.corregir(id, afiliacionId, dto, usuario);
   }
 
   // ---------- Documentos (RF-PER-06) ----------

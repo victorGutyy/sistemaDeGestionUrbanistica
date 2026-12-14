@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Seccion } from '../components/formulario'
 import { SeccionEppTrabajador } from '../components/sst/SeccionEppTrabajador'
-import { DatosPersonales } from '../components/trabajador/DatosPersonales'
+import { EditarDatosSst } from '../components/trabajador/EditarDatosSst'
 import { ResumenLegal } from '../components/trabajador/ResumenLegal'
 import { SeccionAfiliaciones } from '../components/trabajador/SeccionAfiliaciones'
 import { SeccionAutorizacionSalud } from '../components/trabajador/SeccionAutorizacionSalud'
@@ -47,13 +46,11 @@ export function SstTrabajadorPage() {
         )}
       </div>
 
-      <Seccion titulo="Datos del trabajador">
-        <DatosPersonales trabajador={ficha} />
-      </Seccion>
+      <EditarDatosSst ficha={ficha} puedeGestionar={tiene(PERMISOS.SST_GESTIONAR)} onCambio={cargar} />
 
       <ResumenLegal legales={ficha.legales} />
 
-      <SeccionAfiliaciones trabajadorId={ficha.id} fechaIngreso={ficha.fechaIngreso} afiliaciones={ficha.afiliaciones} puedeGestionar={tiene(PERMISOS.NOMINA_GESTIONAR)} onCambio={cargar} />
+      <SeccionAfiliaciones trabajadorId={ficha.id} fechaIngreso={ficha.fechaIngreso} afiliaciones={ficha.afiliaciones} puedeGestionar={tiene(PERMISOS.SST_GESTIONAR)} onCambio={cargar} />
 
       <SeccionEppTrabajador trabajadorId={ficha.id} puedeGestionar={tiene(PERMISOS.SST_GESTIONAR)} />
 
