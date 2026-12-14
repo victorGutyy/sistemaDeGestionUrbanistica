@@ -152,6 +152,38 @@ describe('Trabajadores y SST por rol, con los guardas reales (e2e)', () => {
     });
   });
 
+  // CC-12 (RF-PER-33): anular y corregir documentos. Como los documentos no se pueden borrar, aquí solo se envían
+  // peticiones que el servidor rechaza (guardas, formato y 404), para no dejar documentos que impidan limpiar.
+  describe('anular y corregir documentos (CC-12)', () => {
+    const rutaDocumento = (id = ID_AJENO) => `/trabajadores/${trabajadorId}/documentos/${id}`;
+
+    it('el contratista SST, el administrador y el gerente pasan la puerta (el documento no existe: 404)', async () => {
+      for (const quien of ['CONTRATISTA', 'ADMINISTRADOR', 'GERENTE']) {
+        await como(quien).post(`${rutaDocumento()}/anular`).send({ motivo: 'Documento equivocado' }).expect(404);
+        await como(quien).patch(rutaDocumento()).send({ descripcion: 'Corregida' }).expect(404);
+      }
+    });
+
+    it('consulta, con o sin límite de proyecto, no anula ni corrige', async () => {
+      for (const quien of ['CONSULTA', 'CONSULTA_LIMITADA']) {
+        await como(quien).post(`${rutaDocumento()}/anular`).send({ motivo: 'Documento equivocado' }).expect(403);
+        await como(quien).patch(rutaDocumento()).send({ descripcion: 'Corregida' }).expect(403);
+      }
+    });
+
+    it('anular exige el motivo y corregir no admite campos de más ni tipos inventados', async () => {
+      await como('CONTRATISTA').post(`${rutaDocumento()}/anular`).send({}).expect(400);
+      await como('CONTRATISTA').post(`${rutaDocumento()}/anular`).send({ motivo: 'ab' }).expect(400);
+      await como('CONTRATISTA').post(`${rutaDocumento()}/anular`).send({ motivo: 'Documento equivocado', ruta: 'otra' }).expect(400);
+      await como('CONTRATISTA').patch(rutaDocumento()).send({ tipo: 'INVENTADO' }).expect(400);
+      await como('CONTRATISTA').patch(rutaDocumento()).send({ ruta: 'otra/ruta.pdf' }).expect(400);
+    });
+
+    it('un identificador que no es UUID se rechaza', async () => {
+      await como('CONTRATISTA').post(`${rutaDocumento('no-es-uuid')}/anular`).send({ motivo: 'Documento equivocado' }).expect(400);
+    });
+  });
+
   describe('administrador', () => {
     it('ve el detalle con salario y también entra al módulo SST', async () => {
       const detalle = await como('ADMINISTRADOR').get(`/trabajadores/${trabajadorId}`).expect(200);

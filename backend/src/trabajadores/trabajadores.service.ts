@@ -354,7 +354,7 @@ export class TrabajadoresService {
         documentos: {
           where: { tipo: { in: [...tiposDocumentoVisibles(usuario?.permisos ?? [])] } },
           orderBy: { createdAt: 'desc' },
-          include: { subidoPor: { select: { nombre: true } } },
+          include: { subidoPor: { select: { nombre: true } }, anuladoPor: { select: { nombre: true } } },
         },
         autorizacionSaludRegistradaPor: { select: { nombre: true } },
       },
@@ -383,7 +383,7 @@ export class TrabajadoresService {
         documentos: {
           where: { tipo: { in: [...tiposDocumentoVisibles(usuario.permisos)] } },
           orderBy: { createdAt: 'desc' },
-          include: { subidoPor: { select: { nombre: true } } },
+          include: { subidoPor: { select: { nombre: true } }, anuladoPor: { select: { nombre: true } } },
         },
       },
     });
@@ -405,7 +405,7 @@ export class TrabajadoresService {
         tipoContrato: true,
         autorizaDatosSalud: true,
         afiliaciones: { where: { fechaFin: null }, select: { tipo: true } },
-        documentos: { where: { tipo: TipoDocumentoTrabajador.CERTIFICADO_AFILIACION }, select: { id: true }, take: 1 },
+        documentos: { where: { tipo: TipoDocumentoTrabajador.CERTIFICADO_AFILIACION, anuladoEn: null }, select: { id: true }, take: 1 },
       },
     });
     return calcularAlertas(

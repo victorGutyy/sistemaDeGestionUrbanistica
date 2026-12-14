@@ -208,6 +208,13 @@ describe('TrabajadoresService: ficha ampliada (RF-PER-17)', () => {
     expect(consulta.select.documentos.where.tipo.in.sort()).toEqual(['AUTORIZACION_DATOS', 'CERTIFICADO_AFILIACION']);
   });
 
+  it('las alertas no cuentan como certificado de afiliación uno que fue anulado (CC-12)', async () => {
+    const m = montar();
+    m.tablas.trabajador.findMany.mockResolvedValue([]);
+    await m.servicio.alertasSst();
+    expect(m.tablas.trabajador.findMany.mock.calls[0][0].select.documentos.where).toMatchObject({ tipo: 'CERTIFICADO_AFILIACION', anuladoEn: null });
+  });
+
   it('la lista del módulo SST tampoco trae el salario', async () => {
     const m = montar();
     await m.servicio.listarSst();

@@ -731,3 +731,29 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 |---|---|
 | Si el contratista SST debe poder registrar trabajadores nuevos (hoy no: el alta exige salario) | RF-PER-31 |
 | Si el contratista SST debe poder corregir la fecha de ingreso y el tipo de contrato (hoy solo nómina) | RF-PER-31 |
+
+### CC-12 · 14 de diciembre de 2026 · Anular y corregir documentos del trabajador
+
+**Origen.** Mientras se actualizaban los trabajadores en producción se subió un documento equivocado y no había cómo quitarlo ni corregirlo.
+
+| ID | Requerimiento | Prioridad | Etapa |
+|---|---|---|---|
+| RF-PER-32 | **Anular y corregir documentos del trabajador**: un documento subido por error se **anula** con motivo obligatorio (no se borra: queda en una sección "Documentos anulados" con quién, cuándo y por qué, y ya no se puede abrir; su archivo se conserva en el almacenamiento). Se puede **corregir el tipo y la descripción** de un documento vigente; el archivo no se cambia (si el archivo es otro, se anula y se adjunta el correcto). Lo hace quien puede adjuntar ese tipo de documento (SST: certificados y autorizaciones; nómina o gerente: contrato y otros), y queda en la auditoría | Debe | 2 |
+
+**Reglas de negocio.**
+- Migración aditiva `20261214163052_documento_trabajador_anulacion`: tres columnas opcionales en el documento del trabajador (fecha, usuario y motivo de la anulación). Los documentos que ya existen quedan vigentes. La base impide borrar un documento, cambiar su archivo, modificar uno anulado y dejar una anulación incompleta.
+- Un documento anulado no cuenta como certificado de afiliación ni en las alertas del módulo SST.
+- Auditoría: `TRABAJADOR_DOCUMENTO_ANULAR` y `TRABAJADOR_DOCUMENTO_EDITAR` (antes y después). No se agregan permisos (siguen 46): las rutas usan `sst.gestionar` y el servicio exige poder manejar el tipo del documento.
+- Pantallas: en Documentos, botones **Corregir datos** y **Anular** en cada documento vigente (ficha SST y ficha de nómina) y lista plegable de anulados.
+- Se descartó (14/12/2026, decisión del desarrollador) liberar la fecha de inicio de las afiliaciones: se mantiene que no puede ser anterior al ingreso del trabajador. Tampoco se cambia la lista de cajas: Comfandi se crea desde Configuración → Seguridad social.
+
+**No se incluye.** Borrar físicamente un documento o su archivo, reemplazar el archivo de un documento en el mismo registro, abrir un documento anulado, y editar documentos de ventas o de SST (EPP, plan, capacitaciones, ausentismo).
+
+**Presupuesto.** Se tomó como dentro del presupuesto (aprobado por el desarrollador el 14/12/2026); a confirmar con el cliente.
+
+**Puntos por confirmar derivados de este cambio:**
+
+| Punto | Requerimientos afectados |
+|---|---|
+| Si algún rol (p. ej. el gerente) debe poder abrir un documento anulado como evidencia (hoy nadie) | RF-PER-32 |
+| Si la afiliación a pensión y cesantías debe poder empezar antes del ingreso (el trabajador puede venir de otro fondo); hoy ninguna afiliación puede | RF-PER-04 |

@@ -74,6 +74,8 @@ export const ACCIONES_AUDITORIA = {
   TRABAJADOR_AFILIACION_CERRAR: 'Cerró una afiliación de seguridad social',
   TRABAJADOR_AFILIACION_CORREGIR: 'Corrigió las fechas de una afiliación de seguridad social',
   TRABAJADOR_DOCUMENTO_SUBIR: 'Adjuntó un documento a un trabajador',
+  TRABAJADOR_DOCUMENTO_EDITAR: 'Corrigió el tipo o la descripción de un documento de un trabajador',
+  TRABAJADOR_DOCUMENTO_ANULAR: 'Anuló un documento de un trabajador',
   CIERRE_CREAR: 'Generó un cierre de caja',
   CIERRE_CERRAR: 'Cerró la caja',
   CIERRE_APROBAR: 'Aprobó un cierre de caja',

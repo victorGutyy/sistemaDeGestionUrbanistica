@@ -1717,6 +1717,10 @@ export interface DocumentoTrabajador {
   descripcion: string | null
   createdAt: string
   subidoPor?: { nombre: string }
+  // Anulación (CC-12): un documento anulado no se abre; se lista aparte con su motivo.
+  anuladoEn?: string | null
+  motivoAnulacion?: string | null
+  anuladoPor?: { nombre: string } | null
 }
 
 // Auxilio de transporte y tasa de la ARL, calculados con los parámetros legales del año en curso.
@@ -1810,6 +1814,16 @@ export function subirDocumentoTrabajador(trabajadorId: string, archivo: File, ti
   formData.append('tipo', tipo)
   if (descripcion) formData.append('descripcion', descripcion)
   return solicitar<DocumentoTrabajador>(`/trabajadores/${trabajadorId}/documentos`, { method: 'POST', body: formData })
+}
+
+// Corrige el tipo o la descripción de un documento (CC-12). Una descripción vacía la quita.
+export function editarDocumentoTrabajador(trabajadorId: string, documentoId: string, payload: { tipo?: TipoDocumentoTrabajador; descripcion?: string }) {
+  return solicitar<DocumentoTrabajador>(`/trabajadores/${trabajadorId}/documentos/${documentoId}`, { method: 'PATCH', body: JSON.stringify(payload) })
+}
+
+// Anula un documento subido por error (CC-12): no se borra, pero ya no se abre.
+export function anularDocumentoTrabajador(trabajadorId: string, documentoId: string, motivo: string) {
+  return solicitar<DocumentoTrabajador>(`/trabajadores/${trabajadorId}/documentos/${documentoId}/anular`, { method: 'POST', body: JSON.stringify({ motivo }) })
 }
 
 // Se abre con descarga autenticada: un enlace directo no llevaría el token de sesión.

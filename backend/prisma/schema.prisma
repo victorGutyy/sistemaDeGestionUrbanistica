@@ -240,6 +240,7 @@ model Usuario {
   parametrosLegalesValidados  ParametroLegal[]         @relation("ParametrosLegalesValidados")
   afiliacionesRegistradas     AfiliacionTrabajador[]   @relation("AfiliacionesRegistradas")
   documentosTrabajadorSubidos DocumentoTrabajador[]    @relation("DocumentosTrabajadorSubidos")
+  docsTrabajadorAnulados      DocumentoTrabajador[]    @relation("DocumentosTrabajadorAnulados")
   entregasEppRegistradas      EntregaEpp[]             @relation("EntregasEppRegistradas")
   entregasEppAnuladas         EntregaEpp[]             @relation("EntregasEppAnuladas")
   actividadesPlanCreadas      ActividadPlan[]          @relation("ActividadesPlanCreadas")
@@ -502,7 +503,7 @@ model Venta {
   // Fechas de cada cuota mensual (numero 1, 2, 3…) cuando el contrato las fija una por una, como lista de textos YYYY-MM-DD.
   // Sin valor, las fechas salen de fechaPrimeraCuota (o de la fecha de venta). Se guarda porque una venta con excepción crea
   // su plan al aprobarse, no al registrarse.
-  fechasCuotas Json?
+  fechasCuotas      Json?
   estado            EstadoVenta            @default(ACTIVA)
   // Quién registró la venta (nulo en ventas anteriores al control por usuario).
   registradaPorId   String?
@@ -980,18 +981,23 @@ enum TipoDocumentoTrabajador {
 // Documento adjunto de un trabajador (RF-PER-06): certificados de afiliación, autorización de datos, contrato.
 // Mismo manejo que DocumentoVenta: se conservan siempre y solo se descargan con sesión y permiso (RNF-SEG-05).
 model DocumentoTrabajador {
-  id             String                  @id @default(uuid())
-  trabajadorId   String
-  trabajador     Trabajador              @relation(fields: [trabajadorId], references: [id])
-  tipo           TipoDocumentoTrabajador
-  nombreOriginal String
-  ruta           String
-  tipoMime       String
-  tamano         Int
-  descripcion    String?
-  subidoPorId    String
-  subidoPor      Usuario                 @relation("DocumentosTrabajadorSubidos", fields: [subidoPorId], references: [id])
-  createdAt      DateTime                @default(now())
+  id              String                  @id @default(uuid())
+  trabajadorId    String
+  trabajador      Trabajador              @relation(fields: [trabajadorId], references: [id])
+  tipo            TipoDocumentoTrabajador
+  nombreOriginal  String
+  ruta            String
+  tipoMime        String
+  tamano          Int
+  descripcion     String?
+  subidoPorId     String
+  subidoPor       Usuario                 @relation("DocumentosTrabajadorSubidos", fields: [subidoPorId], references: [id])
+  createdAt       DateTime                @default(now())
+  // Anulación (CC-12, RF-PER-33): el documento no se borra; se anula con motivo y deja de verse y de abrirse.
+  anuladoEn       DateTime?
+  anuladoPorId    String?
+  anuladoPor      Usuario?                @relation("DocumentosTrabajadorAnulados", fields: [anuladoPorId], references: [id])
+  motivoAnulacion String?
 
   @@index([trabajadorId])
 }

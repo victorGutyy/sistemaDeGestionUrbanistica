@@ -9,6 +9,7 @@ import { TipoDocumentoTrabajador } from '../generated/prisma/enums.js';
 import { AfiliacionesTrabajadorService } from './afiliaciones-trabajador.service.js';
 import { DocumentosTrabajadorService } from './documentos-trabajador.service.js';
 import { CerrarAfiliacionDto, CorregirAfiliacionDto, RegistrarAfiliacionDto } from './dto/afiliacion.dto.js';
+import { AnularDocumentoTrabajadorDto, EditarDocumentoTrabajadorDto } from './dto/documento.dto.js';
 import { ActualizarDatosSstDto, ActualizarTrabajadorDto, AutorizacionSaludDto, RetirarTrabajadorDto } from './dto/actualizar-trabajador.dto.js';
 import { CrearTrabajadorDto } from './dto/crear-trabajador.dto.js';
 import { TrabajadoresService } from './trabajadores.service.js';
@@ -157,6 +158,30 @@ export class TrabajadoresController {
       throw new BadRequestException('La descripción debe ser texto');
     }
     return this.documentosService.subir(id, archivo, tipo as TipoDocumentoTrabajador, descripcion, usuario);
+  }
+
+  // Corregir el tipo o la descripción de un documento (CC-12, RF-PER-33). El servicio exige poder manejar el tipo.
+  @Permiso(PERMISOS.SST_GESTIONAR)
+  @Patch(':id/documentos/:documentoId')
+  editarDocumento(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentoId', ParseUUIDPipe) documentoId: string,
+    @Body() dto: EditarDocumentoTrabajadorDto,
+    @CurrentUsuario() usuario: UsuarioAutenticado,
+  ) {
+    return this.documentosService.editar(id, documentoId, dto, usuario);
+  }
+
+  // Anular un documento subido por error (no se borra: queda en la sección de anulados y ya no se abre).
+  @Permiso(PERMISOS.SST_GESTIONAR)
+  @Post(':id/documentos/:documentoId/anular')
+  anularDocumento(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentoId', ParseUUIDPipe) documentoId: string,
+    @Body() dto: AnularDocumentoTrabajadorDto,
+    @CurrentUsuario() usuario: UsuarioAutenticado,
+  ) {
+    return this.documentosService.anular(id, documentoId, dto, usuario);
   }
 
   @Permiso(PERMISOS.SST_VER)

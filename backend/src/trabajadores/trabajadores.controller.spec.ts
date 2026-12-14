@@ -23,12 +23,12 @@ describe('TrabajadoresController: permisos declarados', () => {
     expect(permisoDe(metodo)).toEqual([PERMISOS.SST_VER]);
   });
 
-  it.each(['autorizacionSalud', 'subirDocumento', 'registrarAfiliacion', 'cerrarAfiliacion', 'corregirAfiliacion', 'actualizarDatosSst'] as const)('%s pide sst.gestionar', (metodo) => {
+  it.each(['autorizacionSalud', 'subirDocumento', 'editarDocumento', 'anularDocumento', 'registrarAfiliacion', 'cerrarAfiliacion', 'corregirAfiliacion', 'actualizarDatosSst'] as const)('%s pide sst.gestionar', (metodo) => {
     expect(permisoDe(metodo)).toEqual([PERMISOS.SST_GESTIONAR]);
   });
 
   it('ninguna ruta del módulo SST pide permisos de nómina, y viceversa: el contratista nunca llega al salario', () => {
-    for (const metodo of ['listarSst', 'alertasSst', 'fichaSst', 'listarAfiliaciones', 'listarDocumentos', 'descargarDocumento', 'autorizacionSalud', 'subirDocumento', 'registrarAfiliacion', 'cerrarAfiliacion', 'corregirAfiliacion', 'actualizarDatosSst'] as const) {
+    for (const metodo of ['listarSst', 'alertasSst', 'fichaSst', 'listarAfiliaciones', 'listarDocumentos', 'descargarDocumento', 'autorizacionSalud', 'subirDocumento', 'editarDocumento', 'anularDocumento', 'registrarAfiliacion', 'cerrarAfiliacion', 'corregirAfiliacion', 'actualizarDatosSst'] as const) {
       expect(permisoDe(metodo)?.every((p) => p.startsWith('sst.')), metodo).toBe(true);
     }
   });
