@@ -27,6 +27,8 @@ import { ResumenAusentismo } from './components/ausentismo/ResumenAusentismo'
 import { SstAusentismoDetallePage } from './pages/SstAusentismoDetallePage'
 import { SstAusentismoLayout } from './pages/SstAusentismoLayout'
 import { SstAvisosPage } from './pages/SstAvisosPage'
+import { SstCapacitacionExternaPage } from './pages/SstCapacitacionExternaPage'
+import { SstCapacitacionesExternasPage } from './pages/SstCapacitacionesExternasPage'
 import { SstCapacitacionPage } from './pages/SstCapacitacionPage'
 import { SstCapacitacionesPage } from './pages/SstCapacitacionesPage'
 import { SstEppPage } from './pages/SstEppPage'
@@ -146,6 +148,8 @@ function App() {
                   <Route path="epp" element={<SstEppPage />} />
                   <Route path="plan" element={<SstPlanPage />} />
                   <Route path="capacitaciones" element={<SstCapacitacionesPage />} />
+                  <Route path="capacitaciones/externas" element={<SstCapacitacionesExternasPage />} />
+                  <Route path="capacitaciones/externas/:id" element={<SstCapacitacionExternaPage />} />
                   <Route path="capacitaciones/:id" element={<SstCapacitacionPage />} />
                   <Route path="ausentismo" element={<SstAusentismoLayout />}>
                     <Route index element={<ListaAusentismos />} />

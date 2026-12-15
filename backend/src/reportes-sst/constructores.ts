@@ -440,7 +440,60 @@ export interface CapacitacionParaReporte {
   alerta: EstadoAlerta;
 }
 
-export function seccionesCapacitaciones(anio: number, resumen: { total: number; ejecutadas: number; coberturaEjecutadas: number | null }, capacitaciones: readonly CapacitacionParaReporte[]): SeccionReporte[] {
+// Una capacitación dictada por una entidad externa (RF-SST-24). No tiene cobertura ni estado: es lo que ya ocurrió.
+export interface CapacitacionExternaParaReporte {
+  fecha: Date;
+  tema: string;
+  capacitador: string;
+  entidad: string;
+  horas: Prisma.Decimal | null;
+  asistentes: number | null;
+  // Cuántos soportes (listados, certificados, fotos) tiene adjuntos.
+  documentos: number;
+}
+
+// Las capacitaciones dictadas por entidades externas, en una tabla aparte: no cuentan en la cobertura del plan. La sección solo
+// existe si hay alguna en el año (las anuladas no llegan).
+export function seccionExternas(externas: readonly CapacitacionExternaParaReporte[]): SeccionReporte | null {
+  if (externas.length === 0) return null;
+  const ordenadas = [...externas].sort((a, b) => a.fecha.getTime() - b.fecha.getTime() || a.entidad.localeCompare(b.entidad, 'es'));
+  const filas = ordenadas.map(
+    (c): FilaReporte => ({
+      fecha: aISO(c.fecha),
+      entidad: c.entidad,
+      capacitador: c.capacitador,
+      tema: c.tema,
+      horas: c.horas === null ? null : c.horas.toString().replace('.', ','),
+      asistentes: c.asistentes,
+      soportes: c.documentos,
+    }),
+  );
+  const recortado = recortarDetalle(filas);
+  const horas = externas.reduce((suma, c) => suma.plus(c.horas ?? 0), new Prisma.Decimal(0));
+  return {
+    titulo: 'Capacitaciones dictadas por entidades externas (ARL y otras)',
+    nota: 'Registro de lo que ya se dictó. No cuenta en la cobertura del plan de capacitación. Soportes: documentos adjuntos (listados, certificados, fotos).',
+    columnas: [
+      { clave: 'fecha', encabezado: 'Fecha', tipo: 'fecha', peso: 1.1 },
+      { clave: 'entidad', encabezado: 'Entidad', tipo: 'texto', peso: 1.8 },
+      { clave: 'capacitador', encabezado: 'Capacitador', tipo: 'texto', peso: 1.8 },
+      { clave: 'tema', encabezado: 'Tema', tipo: 'texto', peso: 3 },
+      { clave: 'horas', encabezado: 'Horas', tipo: 'texto', peso: 0.7, alineacion: 'derecha' },
+      { clave: 'asistentes', encabezado: 'Asistentes', tipo: 'entero', peso: 1 },
+      { clave: 'soportes', encabezado: 'Soportes', tipo: 'entero', peso: 0.9 },
+    ],
+    filas: recortado.filas,
+    totales: { tema: 'Total', horas: horas.toString().replace('.', ','), asistentes: externas.reduce((suma, c) => suma + (c.asistentes ?? 0), 0), soportes: externas.reduce((suma, c) => suma + c.documentos, 0) },
+    filasTotales: recortado.filasTotales,
+  };
+}
+
+export function seccionesCapacitaciones(
+  anio: number,
+  resumen: { total: number; ejecutadas: number; coberturaEjecutadas: number | null },
+  capacitaciones: readonly CapacitacionParaReporte[],
+  externas: readonly CapacitacionExternaParaReporte[] = [],
+): SeccionReporte[] {
   const filas = capacitaciones.map(
     (c): FilaReporte => ({
       tema: c.tema,
@@ -459,6 +512,7 @@ export function seccionesCapacitaciones(anio: number, resumen: { total: number; 
     }),
   );
   const recortado = recortarDetalle(filas);
+  const seccionDeExternas = seccionExternas(externas);
 
   return [
     {
@@ -492,5 +546,6 @@ export function seccionesCapacitaciones(anio: number, resumen: { total: number; 
       filas: recortado.filas,
       filasTotales: recortado.filasTotales,
     },
+    ...(seccionDeExternas ? [seccionDeExternas] : []),
   ];
 }

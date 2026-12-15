@@ -757,3 +757,31 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 |---|---|
 | Si algún rol (p. ej. el gerente) debe poder abrir un documento anulado como evidencia (hoy nadie) | RF-PER-32 |
 | Si la afiliación a pensión y cesantías debe poder empezar antes del ingreso (el trabajador puede venir de otro fondo); hoy ninguna afiliación puede | RF-PER-04 |
+
+### CC-13 · 15 de diciembre de 2026 · Capacitaciones dictadas por entidades externas (ARL y otras)
+
+**Origen.** La pestaña Capacitaciones del módulo SST solo cubre el plan de capacitación que la empresa da a sus trabajadores (con programación, asistencia por trabajador, alertas y cobertura). No había dónde registrar las capacitaciones que dictan entidades externas, como la ARL, ni guardar sus soportes.
+
+| ID | Requerimiento | Prioridad | Etapa |
+|---|---|---|---|
+| RF-SST-24 | **Registrar capacitaciones dictadas por una entidad externa**: fecha en que se dictó (no puede ser futura), tema, capacitador, entidad o empresa que la dictó (texto libre, con las ya usadas como sugerencia), horas, número de asistentes y observaciones (las tres últimas opcionales). Se consultan por año, se corrigen con auditoría (antes y después) y, si se registraron por error, se **anulan** con motivo obligatorio (no se borran) | Debe | 2 |
+| RF-SST-25 | **Adjuntar los soportes de cada capacitación externa**: listado de asistencia, certificado o fotos (PDF, PNG o JPG de hasta 10 MB, varios por capacitación), con el mismo mecanismo de RF-SST-21: se abren solo con sesión válida y permiso, y no se borran. Una capacitación anulada conserva sus soportes pero ya no admite nuevos | Debe | 2 |
+| RF-SST-26 | **Reporte**: las capacitaciones externas del año salen en una tabla aparte dentro del reporte de capacitaciones de RF-SST-22 (fecha, entidad, capacitador, tema, horas, asistentes y número de soportes), en pantalla, PDF y Excel. No entran en la cobertura del plan y las anuladas no se listan ni suman | Debería | 2 |
+
+**Reglas de negocio.**
+- Tabla propia (`CapacitacionExterna`), separada del plan de capacitación: no tiene estado, programación ni alertas, no envía correos y no cuenta en la cobertura ni en los contadores de la pestaña. Es el registro de lo que ya ocurrió.
+- Pantalla: dentro de SST → Capacitaciones, una segunda lista "Capacitaciones externas (ARL y otras)" junto a "Plan de capacitación", con resumen del año (cantidad, horas, asistentes y entidades), formulario corto, detalle con soportes y anulación.
+- Permisos: ver con `sst.ver` y registrar, corregir, anular y adjuntar con `sst.gestionar` (también el contratista SST); no se agregan permisos (siguen 46). Solo alcance total (no se restringe por proyecto). El rol Soporte técnico solo lee.
+- Auditoría: `CAPACITACION_EXTERNA_CREAR`, `_EDITAR` y `_ANULAR`; la subida de un soporte usa la misma acción de los demás adjuntos SST.
+- Migración aditiva `20261215150032_capacitacion_externa`: tabla nueva, columna opcional `DocumentoSst.capacitacionExternaId` y la regla de "un solo dueño" por adjunto ampliada a cinco registros. La base impide borrar una capacitación, modificar una anulada y dejar una anulación incompleta. Hay que respaldar antes de desplegar; no hace falta `sembrar-catalogos.sh` (no hay catálogos nuevos).
+
+**No se incluye.** Asistencia trabajador por trabajador (solo el número de asistentes; si se necesita, se puede reutilizar la asistencia del plan), alertas o avisos por correo, vincular una capacitación externa a una actividad del plan, y carga desde Excel.
+
+**Presupuesto.** Se tomó como dentro del presupuesto (aprobado por el desarrollador el 15/12/2026); a confirmar con el cliente.
+
+**Puntos por confirmar derivados de este cambio:**
+
+| Punto | Requerimientos afectados |
+|---|---|
+| Si la empresa necesita la asistencia por trabajador de las capacitaciones de la ARL (hoy solo el número de asistentes) | RF-SST-24 |
+| Si las capacitaciones externas deben contar para la cobertura del plan o para el cumplimiento de los estándares mínimos | RF-SST-26 |

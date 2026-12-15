@@ -10,6 +10,7 @@ import type { ConfiguracionService } from '../configuracion/configuracion.servic
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { resumenDelPlan } from '../sst/plan.js';
+import type { CapacitacionesExternasService } from '../sst/capacitaciones-externas.service.js';
 import type { CapacitacionesService } from '../sst/capacitaciones.service.js';
 import type { EppService } from '../sst/epp.service.js';
 import type { PlanTrabajoService } from '../sst/plan-trabajo.service.js';
@@ -136,6 +137,16 @@ function montar() {
     }),
   };
 
+  // Capacitaciones dictadas por una entidad externa (la ARL): el servicio ya entrega solo las vigentes del año.
+  const externas = {
+    listar: vi.fn().mockResolvedValue({
+      anio: 2026,
+      resumen: { total: 1, horas: '1.5', asistentes: 12, entidades: 1 },
+      entidadesUsadas: ['ARL de Ejemplo'],
+      capacitaciones: [{ fecha: dia(5, 6), tema: 'Pausas activas', capacitador: 'Capacitador Inventado', entidad: 'ARL de Ejemplo', horas: d(1.5), asistentes: 12, anulada: false, documentos: 2 }],
+    }),
+  };
+
   const servicio = new ReportesSstService(
     tablas as unknown as PrismaService,
     configuracion as unknown as ConfiguracionService,
@@ -144,8 +155,9 @@ function montar() {
     epp as unknown as EppService,
     plan as unknown as PlanTrabajoService,
     capacitaciones as unknown as CapacitacionesService,
+    externas as unknown as CapacitacionesExternasService,
   );
-  return { tablas, informes, epp, plan, capacitaciones, servicio };
+  return { tablas, informes, epp, plan, capacitaciones, externas, servicio };
 }
 
 const clavesDe = (columnas: { clave: string }[]) => columnas.map((c) => c.clave);
@@ -299,6 +311,27 @@ describe('ReportesSstService: EPP, plan y capacitaciones (RF-SST-22)', () => {
     const reporte = await m.servicio.generar('sst-capacitaciones', { anio: 2026 }, GERENTE, HOY);
     expect(reporte.secciones[0].filas[0]).toEqual({ total: 1, ejecutadas: 1, cobertura: '80 %' });
     expect(reporte.secciones[1].filas[0]).toMatchObject({ tema: 'Alturas', programados: 10, reales: 8, cobertura: '80 %' });
+  });
+
+  it('capacitaciones: las dictadas por una entidad externa salen en una tabla aparte, sin tocar la cobertura del plan (RF-SST-26)', async () => {
+    const reporte = await m.servicio.generar('sst-capacitaciones', { anio: 2026 }, GERENTE, HOY);
+    expect(m.externas.listar).toHaveBeenCalledWith({ anio: '2026' }, HOY);
+    expect(reporte.secciones).toHaveLength(3);
+    expect(reporte.secciones[0].filas[0]).toEqual({ total: 1, ejecutadas: 1, cobertura: '80 %' });
+    expect(reporte.secciones[2].titulo).toMatch(/entidades externas/);
+    expect(reporte.secciones[2].filas[0]).toEqual({ fecha: '2026-05-06', entidad: 'ARL de Ejemplo', capacitador: 'Capacitador Inventado', tema: 'Pausas activas', horas: '1,5', asistentes: 12, soportes: 2 });
+  });
+
+  it('si el reporte se filtra por estado, no incluye las externas (no tienen estado)', async () => {
+    const reporte = await m.servicio.generar('sst-capacitaciones', { anio: 2026, estado: 'EJECUTADA' }, GERENTE, HOY);
+    expect(m.externas.listar).not.toHaveBeenCalled();
+    expect(reporte.secciones).toHaveLength(2);
+  });
+
+  it('sin capacitaciones externas en el año, la sección no aparece', async () => {
+    m.externas.listar.mockResolvedValue({ anio: 2026, resumen: { total: 0, horas: '0', asistentes: 0, entidades: 0 }, entidadesUsadas: [], capacitaciones: [] });
+    const reporte = await m.servicio.generar('sst-capacitaciones', { anio: 2026 }, GERENTE, HOY);
+    expect(reporte.secciones).toHaveLength(2);
   });
 });
 

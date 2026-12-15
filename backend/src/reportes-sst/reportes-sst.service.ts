@@ -14,6 +14,7 @@ import { generarExcelReporte } from '../reportes/generar-excel.js';
 import { generarPdfReporte } from '../reportes/generar-pdf.js';
 import { leerLogoParaPdf } from '../reportes/logo-pdf.js';
 import type { ReporteGenerado, SeccionReporte } from '../reportes/modelo.js';
+import { CapacitacionesExternasService } from '../sst/capacitaciones-externas.service.js';
 import { CapacitacionesService } from '../sst/capacitaciones.service.js';
 import { EppService } from '../sst/epp.service.js';
 import { PlanTrabajoService } from '../sst/plan-trabajo.service.js';
@@ -61,6 +62,7 @@ export class ReportesSstService {
     private readonly epp: EppService,
     private readonly plan: PlanTrabajoService,
     private readonly capacitaciones: CapacitacionesService,
+    private readonly externas: CapacitacionesExternasService,
   ) {}
 
   // Qué reportes hay y las opciones para los filtros que se eligen de una lista.
@@ -214,8 +216,11 @@ export class ReportesSstService {
 
   private async capacitacionesReporte(filtros: Filtros, hoy: Date): Promise<SeccionReporte[]> {
     const estado = this.estadoDeActividad(filtros.estado);
-    const listado = await this.capacitaciones.listar({ anio: String(filtros.anio ?? hoy.getFullYear()), estado }, hoy);
-    return seccionesCapacitaciones(listado.anio, listado.resumen, listado.capacitaciones);
+    const anio = String(filtros.anio ?? hoy.getFullYear());
+    const listado = await this.capacitaciones.listar({ anio, estado }, hoy);
+    // Las dictadas por entidades externas (la ARL...) no tienen estado: salen cuando el reporte no se filtra por estado.
+    const externas = estado === undefined ? (await this.externas.listar({ anio }, hoy)).capacitaciones : [];
+    return seccionesCapacitaciones(listado.anio, listado.resumen, listado.capacitaciones, externas);
   }
 
   // ---------- Filtros ----------

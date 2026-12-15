@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Aviso, CLASE_BOTON, CLASE_BOTON_SECUNDARIO, Insignia, Seccion } from '../components/formulario'
 import { FormularioCapacitacion } from '../components/sst/FormularioCapacitacion'
+import { SubpestanasCapacitaciones } from '../components/sst/SubpestanasCapacitaciones'
 import { useAuth } from '../contexts/AuthContext'
 import { listarCapacitaciones, type EstadoActividadSst, type RespuestaCapacitaciones } from '../lib/api'
 import { formatearFecha } from '../lib/formato'
@@ -45,6 +46,7 @@ export function SstCapacitacionesPage() {
 
   return (
     <div className="space-y-6">
+      <SubpestanasCapacitaciones />
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor="anio-cap" className="block text-xs text-slate-500">

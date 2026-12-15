@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PERMISOS } from '../auth/permisos.js';
 import { ALCANCE_TOTAL_KEY, PERMISOS_KEY } from '../auth/roles.decorator.js';
+import { CapacitacionesExternasController } from './capacitaciones-externas.controller.js';
 import { CapacitacionesController } from './capacitaciones.controller.js';
 import { PlanTrabajoController } from './plan-trabajo.controller.js';
 
@@ -44,5 +45,24 @@ describe('CapacitacionesController: permisos declarados', () => {
       expect(permisoDe(CapacitacionesController, metodo as keyof CapacitacionesController), metodo).toBeDefined();
     }
     expect(Reflect.getMetadata(ALCANCE_TOTAL_KEY, CapacitacionesController)).toBe(true);
+  });
+});
+
+describe('CapacitacionesExternasController: permisos declarados (RF-SST-24 a 26)', () => {
+  it.each(['listar', 'buscar', 'listarDocumentos', 'descargarDocumento'] as const)('%s pide solo sst.ver', (metodo) => {
+    expect(permisoDe(CapacitacionesExternasController, metodo)).toEqual([PERMISOS.SST_VER]);
+  });
+
+  it.each(['crear', 'actualizar', 'anular', 'subirDocumento'] as const)('%s pide sst.gestionar', (metodo) => {
+    expect(permisoDe(CapacitacionesExternasController, metodo)).toEqual([PERMISOS.SST_GESTIONAR]);
+  });
+
+  it('toda ruta declara un permiso y es solo para alcance total', () => {
+    const metodos = Object.getOwnPropertyNames(CapacitacionesExternasController.prototype).filter((nombre) => nombre !== 'constructor');
+    expect(metodos).toHaveLength(8);
+    for (const metodo of metodos) {
+      expect(permisoDe(CapacitacionesExternasController, metodo as keyof CapacitacionesExternasController), metodo).toBeDefined();
+    }
+    expect(Reflect.getMetadata(ALCANCE_TOTAL_KEY, CapacitacionesExternasController)).toBe(true);
   });
 });

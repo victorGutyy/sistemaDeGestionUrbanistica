@@ -1845,7 +1845,7 @@ export interface DocumentoSst {
 }
 
 // Los adjuntos de los cuatro registros se manejan igual: solo cambia el tramo de la ruta.
-export type RutaDocumentosSst = 'epp/entregas' | 'plan' | 'capacitaciones' | 'ausentismo'
+export type RutaDocumentosSst = 'epp/entregas' | 'plan' | 'capacitaciones' | 'capacitaciones-externas' | 'ausentismo'
 
 export function listarDocumentosSst(ruta: RutaDocumentosSst, id: string) {
   return solicitar<DocumentoSst[]>(`/sst/${ruta}/${id}/documentos`)
@@ -2221,6 +2221,78 @@ export function actualizarAsistencia(id: string, asistenciaId: string, datos: { 
 // Una asistencia registrada por error no se borra: se anula con motivo y deja de contar.
 export function anularAsistencia(id: string, asistenciaId: string, motivo: string) {
   return solicitar<AsistenciaCapacitacion>(`/sst/capacitaciones/${id}/asistencias/${asistenciaId}/anular`, { method: 'POST', body: JSON.stringify({ motivo }) })
+}
+
+// ----- Capacitaciones dictadas por entidades externas, como la ARL (CC-13, RF-SST-24 a 26) -----
+
+export interface CapacitacionExterna {
+  id: string
+  // Día en que se dictó (el servidor lo manda como fecha ISO).
+  fecha: string
+  tema: string
+  capacitador: string
+  // Entidad o empresa a la que pertenece quien la dictó: la ARL, el SENA...
+  entidad: string
+  // Decimal como texto; null si no se anotó.
+  horas: string | null
+  asistentes: number | null
+  observaciones: string | null
+  anulada: boolean
+  anuladaEn: string | null
+  motivoAnulacion: string | null
+  // Solo viene en la lista: cuántos soportes tiene adjuntos.
+  documentos?: number
+}
+
+export interface RespuestaCapacitacionesExternas {
+  anio: number
+  // Lo anulado no suma. Las horas son un decimal como texto.
+  resumen: { total: number; horas: string; asistentes: number; entidades: number }
+  // Entidades ya usadas: sirven de sugerencia al registrar una nueva.
+  entidadesUsadas: string[]
+  capacitaciones: CapacitacionExterna[]
+}
+
+export function listarCapacitacionesExternas(filtro: { anio?: number; incluirAnuladas?: boolean } = {}) {
+  const params = new URLSearchParams()
+  if (filtro.anio) params.set('anio', String(filtro.anio))
+  if (filtro.incluirAnuladas) params.set('incluirAnuladas', 'true')
+  const texto = params.toString()
+  return solicitar<RespuestaCapacitacionesExternas>(`/sst/capacitaciones-externas${texto ? `?${texto}` : ''}`)
+}
+
+export interface CapacitacionExternaDetalle extends Omit<CapacitacionExterna, 'documentos'> {
+  creadaPor: { nombre: string }
+  anuladaPor: { nombre: string } | null
+  documentos: DocumentoSst[]
+}
+
+export function obtenerCapacitacionExterna(id: string) {
+  return solicitar<CapacitacionExternaDetalle>(`/sst/capacitaciones-externas/${id}`)
+}
+
+export interface DatosCapacitacionExterna {
+  fecha: string
+  tema: string
+  capacitador: string
+  entidad: string
+  // Al crear se omiten si no se saben; al editar, null los borra.
+  horas?: number | null
+  asistentes?: number | null
+  observaciones?: string | null
+}
+
+export function crearCapacitacionExterna(datos: DatosCapacitacionExterna) {
+  return solicitar<CapacitacionExterna>('/sst/capacitaciones-externas', { method: 'POST', body: JSON.stringify(datos) })
+}
+
+export function actualizarCapacitacionExterna(id: string, datos: Partial<DatosCapacitacionExterna>) {
+  return solicitar<CapacitacionExterna>(`/sst/capacitaciones-externas/${id}`, { method: 'PATCH', body: JSON.stringify(datos) })
+}
+
+// Un registro equivocado no se borra: se anula con motivo y deja de contar. Sus soportes se conservan.
+export function anularCapacitacionExterna(id: string, motivo: string) {
+  return solicitar<CapacitacionExterna>(`/sst/capacitaciones-externas/${id}/anular`, { method: 'POST', body: JSON.stringify({ motivo }) })
 }
 
 export function listarTrabajadores() {

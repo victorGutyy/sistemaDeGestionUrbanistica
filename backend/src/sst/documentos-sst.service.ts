@@ -6,18 +6,22 @@ import { CONTENT_TYPE_DOCUMENTO, detectarTipoDocumento } from '../common/tipo-ar
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 
-// Los cuatro registros que pueden llevar adjuntos (RF-SST-21).
-export type TipoDuenoSst = 'entregaEpp' | 'actividadPlan' | 'capacitacion' | 'ausentismo';
+// Los cinco registros que pueden llevar adjuntos (RF-SST-21 y 25).
+export type TipoDuenoSst = 'entregaEpp' | 'actividadPlan' | 'capacitacion' | 'capacitacionExterna' | 'ausentismo';
 
 export interface DuenoSst {
   tipo: TipoDuenoSst;
   id: string;
 }
 
-const CONFIGURACION: Record<TipoDuenoSst, { columna: 'entregaEppId' | 'actividadPlanId' | 'capacitacionId' | 'ausentismoId'; entidad: EntidadAuditoria; etiqueta: string }> = {
+const CONFIGURACION: Record<
+  TipoDuenoSst,
+  { columna: 'entregaEppId' | 'actividadPlanId' | 'capacitacionId' | 'capacitacionExternaId' | 'ausentismoId'; entidad: EntidadAuditoria; etiqueta: string }
+> = {
   entregaEpp: { columna: 'entregaEppId', entidad: 'ENTREGA_EPP', etiqueta: 'el acta de entrega de EPP' },
   actividadPlan: { columna: 'actividadPlanId', entidad: 'ACTIVIDAD_SST', etiqueta: 'la evidencia de una actividad del plan' },
   capacitacion: { columna: 'capacitacionId', entidad: 'CAPACITACION', etiqueta: 'el soporte de una capacitación' },
+  capacitacionExterna: { columna: 'capacitacionExternaId', entidad: 'CAPACITACION_EXTERNA', etiqueta: 'el soporte de una capacitación dictada por una entidad externa' },
   ausentismo: { columna: 'ausentismoId', entidad: 'AUSENTISMO', etiqueta: 'el certificado de un ausentismo' },
 };
 
@@ -109,6 +113,12 @@ export class DocumentosSstService {
       const ausentismo = await this.prisma.ausentismo.findUnique({ where: { id: dueno.id }, select: { id: true, anulada: true } });
       if (!ausentismo) throw new NotFoundException(`No existe el ausentismo ${dueno.id}`);
       if (paraEscribir && ausentismo.anulada) throw new BadRequestException('El ausentismo está anulado: ya no admite documentos nuevos');
+      return;
+    }
+    if (dueno.tipo === 'capacitacionExterna') {
+      const externa = await this.prisma.capacitacionExterna.findUnique({ where: { id: dueno.id }, select: { id: true, anulada: true } });
+      if (!externa) throw new NotFoundException(`No existe la capacitación ${dueno.id}`);
+      if (paraEscribir && externa.anulada) throw new BadRequestException('La capacitación está anulada: ya no admite documentos nuevos');
       return;
     }
     const existe =

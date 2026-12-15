@@ -74,7 +74,7 @@ export const CATALOGO_REPORTES_SST: DefinicionReporteSst[] = [
   {
     clave: 'sst-capacitaciones',
     titulo: 'Capacitaciones y su cobertura',
-    descripcion: 'Las capacitaciones del año con sus asistentes reales frente a los programados y el porcentaje de cobertura.',
+    descripcion: 'Las capacitaciones del año con sus asistentes reales frente a los programados y el porcentaje de cobertura. Aparte, las dictadas por entidades externas (ARL y otras).',
     filtros: [ANIO, ESTADO_ACTIVIDAD],
   },
 ];

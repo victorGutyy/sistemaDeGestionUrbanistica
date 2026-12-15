@@ -247,6 +247,8 @@ model Usuario {
   capacitacionesCreadas       Capacitacion[]           @relation("CapacitacionesCreadas")
   asistenciasRegistradas      AsistenciaCapacitacion[] @relation("AsistenciasRegistradas")
   asistenciasAnuladas         AsistenciaCapacitacion[] @relation("AsistenciasAnuladas")
+  capExternasCreadas          CapacitacionExterna[]    @relation("CapExternasCreadas")
+  capExternasAnuladas         CapacitacionExterna[]    @relation("CapExternasAnuladas")
   documentosSstSubidos        DocumentoSst[]           @relation("DocumentosSstSubidos")
   ausentismosRegistrados      Ausentismo[]             @relation("AusentismosRegistrados")
   ausentismosAnulados         Ausentismo[]             @relation("AusentismosAnulados")
@@ -996,7 +998,7 @@ model DocumentoTrabajador {
   // Anulación (CC-12, RF-PER-33): el documento no se borra; se anula con motivo y deja de verse y de abrirse.
   anuladoEn       DateTime?
   anuladoPorId    String?
-  anuladoPor      Usuario?                @relation("DocumentosTrabajadorAnulados", fields: [anuladoPorId], references: [id])
+  anuladoPor      Usuario?                @relation("DocumentosTrabajadorAnulados", fields: [anuladoPorId], references: [id], onDelete: Restrict)
   motivoAnulacion String?
 
   @@index([trabajadorId])
@@ -1187,33 +1189,66 @@ model AsistenciaCapacitacion {
   @@index([trabajadorId])
 }
 
+// Capacitación dictada por una entidad externa, como la ARL (RF-SST-24 a 26). No es planeación: se registra lo que ya
+// ocurrió, con su fecha, quién la dictó, la entidad y los soportes (listados, certificados, fotos). Por eso no tiene
+// estado, alertas ni correos, y no cuenta en la cobertura del plan de capacitación. No se borra: un registro equivocado se
+// anula con motivo (lo exige la base de datos) y los adjuntos se conservan.
+model CapacitacionExterna {
+  id              String         @id @default(uuid())
+  // Día en que se dictó.
+  fecha           DateTime
+  tema            String
+  // Persona que dictó la capacitación y entidad o empresa a la que pertenece (ARL, EPS, SENA, bomberos...).
+  capacitador     String
+  entidad         String
+  horas           Decimal?       @db.Decimal(5, 2)
+  // Cuántas personas asistieron (solo el número; el detalle por trabajador es de las capacitaciones del plan).
+  asistentes      Int?
+  observaciones   String?
+  anulada         Boolean        @default(false)
+  anuladaEn       DateTime?
+  anuladaPorId    String?
+  anuladaPor      Usuario?       @relation("CapExternasAnuladas", fields: [anuladaPorId], references: [id])
+  motivoAnulacion String?
+  creadaPorId     String
+  creadaPor       Usuario        @relation("CapExternasCreadas", fields: [creadaPorId], references: [id])
+  documentos      DocumentoSst[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([fecha])
+}
+
 // Adjunto de un registro SST (RF-SST-21): el acta de entrega de un EPP, la evidencia de una actividad o el listado de
-// asistencia y las evidencias de una capacitación o el certificado de un ausentismo. Pertenece a exactamente uno de los
-// cuatro (lo exige la base de datos).
+// asistencia y las evidencias de una capacitación (del plan o dictada por una entidad externa) o el certificado de un
+// ausentismo. Pertenece a exactamente uno de los cinco (lo exige la base de datos).
 // Se conserva siempre y solo se descarga con sesión y permiso (RNF-SEG-05).
 model DocumentoSst {
-  id              String         @id @default(uuid())
-  entregaEppId    String?
-  entregaEpp      EntregaEpp?    @relation(fields: [entregaEppId], references: [id])
-  actividadPlanId String?
-  actividadPlan   ActividadPlan? @relation(fields: [actividadPlanId], references: [id])
-  capacitacionId  String?
-  capacitacion    Capacitacion?  @relation(fields: [capacitacionId], references: [id])
+  id                    String               @id @default(uuid())
+  entregaEppId          String?
+  entregaEpp            EntregaEpp?          @relation(fields: [entregaEppId], references: [id])
+  actividadPlanId       String?
+  actividadPlan         ActividadPlan?       @relation(fields: [actividadPlanId], references: [id])
+  capacitacionId        String?
+  capacitacion          Capacitacion?        @relation(fields: [capacitacionId], references: [id])
+  capacitacionExternaId String?
+  capacitacionExterna   CapacitacionExterna? @relation(fields: [capacitacionExternaId], references: [id])
   // Certificados de incapacidad (RF-SST-21): traen el diagnóstico escrito, así que solo los ve quien puede ver diagnósticos.
-  ausentismoId    String?
-  ausentismo      Ausentismo?    @relation(fields: [ausentismoId], references: [id])
-  nombreOriginal  String
-  ruta            String
-  tipoMime        String
-  tamano          Int
-  descripcion     String?
-  subidoPorId     String
-  subidoPor       Usuario        @relation("DocumentosSstSubidos", fields: [subidoPorId], references: [id])
-  createdAt       DateTime       @default(now())
+  ausentismoId          String?
+  ausentismo            Ausentismo?          @relation(fields: [ausentismoId], references: [id])
+  nombreOriginal        String
+  ruta                  String
+  tipoMime              String
+  tamano                Int
+  descripcion           String?
+  subidoPorId           String
+  subidoPor             Usuario              @relation("DocumentosSstSubidos", fields: [subidoPorId], references: [id])
+  createdAt             DateTime             @default(now())
 
   @@index([entregaEppId])
   @@index([actividadPlanId])
   @@index([capacitacionId])
+  @@index([capacitacionExternaId])
   @@index([ausentismoId])
 }
 

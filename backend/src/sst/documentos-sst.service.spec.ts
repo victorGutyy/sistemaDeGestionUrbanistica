@@ -14,6 +14,7 @@ function montar() {
     entregaEpp: { findUnique: vi.fn().mockResolvedValue({ id: 'en-1', anulada: false }) },
     actividadPlan: { findUnique: vi.fn().mockResolvedValue({ id: 'ac-1' }) },
     capacitacion: { findUnique: vi.fn().mockResolvedValue({ id: 'ca-1' }) },
+    capacitacionExterna: { findUnique: vi.fn().mockResolvedValue({ id: 'ce-1', anulada: false }) },
     documentoSst: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn(), create: vi.fn() },
     registroAuditoria: { create: vi.fn() },
   };
@@ -49,6 +50,31 @@ describe('DocumentosSstService (RF-SST-21, RNF-SEG-05)', () => {
     await m.servicio.subir({ tipo: 'capacitacion', id: 'ca-1' }, archivo(PDF), undefined, usuarioDePrueba());
     expect(m.tablas.documentoSst.create.mock.calls[1][0].data).toMatchObject({ capacitacionId: 'ca-1' });
     expect(auditoriasDe(m.tablas.registroAuditoria.create).map((r) => r.entidad)).toEqual(['ACTIVIDAD_SST', 'CAPACITACION']);
+  });
+
+  it('una capacitación dictada por una entidad externa admite PDF y fotos: su columna y su entidad de auditoría (RF-SST-25)', async () => {
+    const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+    await m.servicio.subir({ tipo: 'capacitacionExterna', id: 'ce-1' }, archivo(PDF, 'listado.pdf'), 'Listado de asistencia', usuarioDePrueba());
+    await m.servicio.subir({ tipo: 'capacitacionExterna', id: 'ce-1' }, archivo(JPG, 'foto.jpg'), undefined, usuarioDePrueba());
+    expect(m.tablas.documentoSst.create.mock.calls[0][0].data).toMatchObject({ capacitacionExternaId: 'ce-1', tipoMime: 'application/pdf', descripcion: 'Listado de asistencia' });
+    expect(m.tablas.documentoSst.create.mock.calls[1][0].data).toMatchObject({ capacitacionExternaId: 'ce-1', tipoMime: 'image/jpeg' });
+    expect(m.storage.guardar).toHaveBeenCalledWith('sst/capacitacionExterna/ce-1', 'documento.pdf', PDF);
+    expect(auditoriasDe(m.tablas.registroAuditoria.create).map((r) => r.entidad)).toEqual(['CAPACITACION_EXTERNA', 'CAPACITACION_EXTERNA']);
+  });
+
+  it('una capacitación externa anulada ya no admite documentos nuevos, pero sí se listan los que tiene', async () => {
+    m.tablas.capacitacionExterna.findUnique.mockResolvedValue({ id: 'ce-1', anulada: true });
+    await expect(m.servicio.subir({ tipo: 'capacitacionExterna', id: 'ce-1' }, archivo(PDF), undefined, usuarioDePrueba())).rejects.toThrow(/anulada/);
+    expect(m.storage.guardar).not.toHaveBeenCalled();
+    await expect(m.servicio.listar({ tipo: 'capacitacionExterna', id: 'ce-1' })).resolves.toEqual([]);
+  });
+
+  it('una capacitación externa que no existe da 404; al descargar, el adjunto debe ser de esa capacitación', async () => {
+    m.tablas.capacitacionExterna.findUnique.mockResolvedValue(null);
+    await expect(m.servicio.listar({ tipo: 'capacitacionExterna', id: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+    m.tablas.documentoSst.findFirst.mockResolvedValue(null);
+    await expect(m.servicio.leer({ tipo: 'capacitacionExterna', id: 'ce-1' }, 'd-ajeno')).rejects.toBeInstanceOf(NotFoundException);
+    expect(m.tablas.documentoSst.findFirst.mock.calls[0][0].where).toEqual({ id: 'd-ajeno', capacitacionExternaId: 'ce-1' });
   });
 
   it('una entrega anulada ya no admite documentos nuevos', async () => {
