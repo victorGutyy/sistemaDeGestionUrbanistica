@@ -1505,8 +1505,8 @@ export function obtenerConsolidadoCaja(filtro?: { desde?: string; hasta?: string
 }
 
 export type EstadoTrabajador = 'ACTIVO' | 'INACTIVO'
-export type TipoNovedad = 'HORAS_EXTRA' | 'DESCUENTO' | 'INCAPACIDAD' | 'ANTICIPO' | 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO'
-export type TipoOtroPagoNomina = 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO'
+export type TipoNovedad = 'HORAS_EXTRA' | 'DESCUENTO' | 'INCAPACIDAD' | 'ANTICIPO' | 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO' | 'LIQUIDACION_RETIRO'
+export type TipoOtroPagoNomina = 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO' | 'LIQUIDACION_RETIRO'
 
 export type TipoContrato = 'OBRA_LABOR' | 'TERMINO_FIJO' | 'TERMINO_INDEFINIDO' | 'PRESTACION_SERVICIOS'
 export type SexoTrabajador = 'FEMENINO' | 'MASCULINO' | 'OTRO'
@@ -2337,6 +2337,13 @@ export interface PagoNomina {
   // Con qué se pagó y de qué cuenta salió el dinero.
   medioPago?: MedioPago
   cuentaId?: string | null
+  // CC-14: el desprendible de pago vigente, si ya se imprimió.
+  desprendibles?: {
+    id: string
+    numeroTexto: string
+    // CC-14 RF-PER-34: el soporte firmado vigente (a lo sumo uno); vacío = por firmar.
+    soportes: { id: string; fechaFirma: string; nombreOriginal: string; tipoMime: string }[]
+  }[]
 }
 
 export function listarPagosNomina(filtros: { trabajadorId?: string; proyectoId?: string; periodoInicio?: string; periodoFin?: string } = {}) {
@@ -2367,6 +2374,51 @@ export interface LiquidarQuincenaPayload {
   medioPago: MedioPago
   cuentaId?: string
   pagos: PagoQuincenaPayload[]
+}
+
+// CC-14 (RF-PER-08 y RF-PER-33): el desprendible de pago de nómina. Imprimir lo emite (le asigna su número) la primera vez; después
+// vuelve a salir el mismo documento. La pestaña se abre en el mismo instante del clic para que el navegador no la bloquee.
+export interface DesprendibleEmitido {
+  id: string
+  pagoId: string
+  numeroTexto: string
+  nuevo: boolean
+}
+
+export async function imprimirDesprendibles(pagoIds: string[]): Promise<DesprendibleEmitido[]> {
+  const ventana = window.open('', '_blank')
+  try {
+    const emitidos = await solicitar<DesprendibleEmitido[]>('/nomina/desprendibles', { method: 'POST', body: JSON.stringify({ pagoIds }) })
+    const blob = await pedirArchivo(`/nomina/desprendibles/pdf?ids=${emitidos.map((e) => e.id).join(',')}`)
+    const url = URL.createObjectURL(blob)
+    if (ventana) {
+      ventana.location.href = url
+    } else {
+      window.location.href = url
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    return emitidos
+  } catch (error) {
+    ventana?.close()
+    throw error
+  }
+}
+
+// CC-14 (RF-PER-34): el desprendible firmado por el trabajador. Se adjunta (PDF o foto) con el día en que firmó; uno equivocado
+// se anula con motivo y se adjunta el correcto. Mientras esté firmado, el pago no se puede corregir.
+export function adjuntarSoporteDesprendible(desprendibleId: string, archivo: File, fechaFirma: string) {
+  const formData = new FormData()
+  formData.append('documento', archivo)
+  formData.append('fechaFirma', fechaFirma)
+  return solicitar<{ id: string }>(`/nomina/desprendibles/${desprendibleId}/soporte`, { method: 'POST', body: formData })
+}
+
+export function abrirSoporteDesprendible(desprendibleId: string) {
+  return abrirArchivo(`/nomina/desprendibles/${desprendibleId}/soporte`)
+}
+
+export function anularSoporteDesprendible(desprendibleId: string, motivo: string) {
+  return solicitar<{ id: string }>(`/nomina/desprendibles/${desprendibleId}/soporte/anular`, { method: 'POST', body: JSON.stringify({ motivo }) })
 }
 
 export interface ResultadoLiquidacion {
@@ -2400,6 +2452,8 @@ export interface LiquidacionResumen {
   devengado: string
   pagado: string
   ultimaFechaPago: string | null
+  // CC-14: cuántos desprendibles de esta liquidación están sin imprimir, por firmar o firmados.
+  desprendibles: { sinImprimir: number; porFirmar: number; firmados: number }
 }
 
 export function listarLiquidaciones(proyectoId?: string) {
@@ -2795,6 +2849,8 @@ export interface EmpresaConfig {
   logoRuta: string | null
   colorPrimario: string
   textoLegalRecibo: string | null
+  // CC-14: texto de recibido a conformidad del desprendible de pago de nómina.
+  textoLegalDesprendible: string | null
   prefijoRecibo: string
   nombreProducto: string
   // Los porcentajes llegan como texto decimal ("30", "2.5").
@@ -2892,6 +2948,7 @@ export interface ActualizarEmpresaPayload {
   correo?: string
   colorPrimario: string
   textoLegalRecibo?: string
+  textoLegalDesprendible?: string
   prefijoRecibo?: string
 }
 

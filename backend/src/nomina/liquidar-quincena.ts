@@ -4,9 +4,10 @@ import type { UsuarioAutenticado } from '../auth/usuario-autenticado.js';
 import { exigirFechaAbiertaEnTx } from '../cierres-caja/fecha-abierta.js';
 import { formatearCOP } from '../common/formato.util.js';
 import { parsearFechaLocal } from '../common/fecha.util.js';
-import { EstadoProyecto, EstadoTrabajador, TipoNovedad, type MedioPago } from '../generated/prisma/enums.js';
+import { EstadoProyecto, TipoNovedad, type MedioPago } from '../generated/prisma/enums.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { calcularPagoPorDias, esOtroPago, type NovedadParaCalculo } from './calculo-pago.js';
+import { exigirReglaDeRetiro, incluyeLiquidacionDeRetiro } from './retiro.js';
 import type { LiquidarQuincenaDto } from './dto/liquidar-quincena.dto.js';
 
 // CC-05 (RF-PER-21 a RF-PER-23): liquidación de una obra durante una quincena. Cada trabajador recibe UN pago por obra
@@ -105,7 +106,7 @@ export function prepararNovedades(novedades: LiquidarQuincenaDto['pagos'][number
 export function prepararOtrosPagos(otrosPagos: LiquidarQuincenaDto['pagos'][number]['otrosPagos'], prefijo = ''): NovedadPreparada[] {
   return (otrosPagos ?? []).map((otro): NovedadPreparada => {
     if (!esOtroPago(otro.tipo)) {
-      throw new BadRequestException(`${prefijo}un otro pago debe ser prima de servicios, bonificación u otro pago`);
+      throw new BadRequestException(`${prefijo}un otro pago debe ser prima de servicios, bonificación, otro pago o liquidación por retiro`);
     }
     const valor = new Prisma.Decimal(otro.valor);
     if (valor.lessThanOrEqualTo(0) || !valor.isInteger()) {
@@ -114,6 +115,9 @@ export function prepararOtrosPagos(otrosPagos: LiquidarQuincenaDto['pagos'][numb
     const descripcion = otro.descripcion?.trim() || undefined;
     if (otro.tipo === 'OTRO_PAGO' && !descripcion) {
       throw new BadRequestException(`${prefijo}escribe de qué es el "otro pago" (por ejemplo "Prima de junio")`);
+    }
+    if (otro.tipo === 'LIQUIDACION_RETIRO' && !descripcion) {
+      throw new BadRequestException(`${prefijo}escribe de qué concepto es cada renglón de la liquidación por retiro (por ejemplo "Cesantías")`);
     }
     return { tipo: otro.tipo, valor, descripcion };
   });
@@ -181,13 +185,16 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
   }
 
   const ids = liquidacion.pagos.map((pago) => pago.trabajadorId);
-  const trabajadores = await tx.trabajador.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, documento: true, valorDia: true, estado: true } });
+  const trabajadores = await tx.trabajador.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, documento: true, valorDia: true, estado: true, fechaRetiro: true } });
   const porId = new Map(trabajadores.map((trabajador) => [trabajador.id, trabajador]));
   const faltantes = ids.filter((id) => !porId.has(id));
   if (faltantes.length > 0) throw new NotFoundException(`No existe el trabajador ${faltantes[0]}`);
-  const retirados = trabajadores.filter((trabajador) => trabajador.estado !== EstadoTrabajador.ACTIVO);
-  if (retirados.length > 0) {
-    throw new BadRequestException(`No se puede pagar a trabajadores retirados: ${retirados.map((trabajador) => trabajador.nombre).join(', ')}`);
+  // CC-14 (RF-PER-35): un trabajador retirado solo se paga con su liquidación por retiro, y esa se paga una sola vez.
+  const conRetiroPrevio = new Set(
+    (await tx.novedadNomina.findMany({ where: { tipo: TipoNovedad.LIQUIDACION_RETIRO, pago: { trabajadorId: { in: ids } } }, select: { pago: { select: { trabajadorId: true } } } })).map((n) => n.pago.trabajadorId),
+  );
+  for (const pago of liquidacion.pagos) {
+    exigirReglaDeRetiro(porId.get(pago.trabajadorId)!, pago.otrosPagos, { inicioPeriodo: liquidacion.inicio, yaTieneLiquidacionDeRetiro: conRetiroPrevio.has(pago.trabajadorId), soloConLiquidacion: true });
   }
 
   // RF-PER-23: un trabajador no tiene dos pagos en la misma obra y período.
@@ -280,7 +287,7 @@ export async function liquidarQuincenaEnTx(tx: Prisma.TransactionClient, liquida
       accion: 'NOMINA_REGISTRAR_PAGO',
       entidad: 'NOMINA',
       entidadId: creado.id,
-      resumen: `Liquidó a ${trabajador.nombre} en "${proyecto.nombre}" (${formatearDia(liquidacion.inicio)} al ${formatearDia(liquidacion.fin)}): devengado ${formatearCOP(calculo.valorDevengado)}${calculo.valorOtrosPagos.greaterThan(0) ? ` (incluye otros pagos por ${formatearCOP(calculo.valorOtrosPagos)})` : ''}, pagado ${formatearCOP(calculo.valorPagado)}`,
+      resumen: `${incluyeLiquidacionDeRetiro(pago.otrosPagos) ? 'Liquidó el retiro de' : 'Liquidó a'} ${trabajador.nombre} en "${proyecto.nombre}" (${formatearDia(liquidacion.inicio)} al ${formatearDia(liquidacion.fin)}): devengado ${formatearCOP(calculo.valorDevengado)}${calculo.valorOtrosPagos.greaterThan(0) ? ` (incluye otros pagos por ${formatearCOP(calculo.valorOtrosPagos)})` : ''}, pagado ${formatearCOP(calculo.valorPagado)}`,
       despues: {
         trabajadorId: trabajador.id,
         proyectoId: proyecto.id,

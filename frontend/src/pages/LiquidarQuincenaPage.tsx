@@ -8,6 +8,7 @@ import {
   liquidarQuincena,
   listarCuentasActivas,
   listarMediosPago,
+  imprimirDesprendibles,
   listarPagosNomina,
   listarProyectos,
   listarTrabajadores,
@@ -182,6 +183,7 @@ export function LiquidarQuincenaPage() {
   const [aviso, setAviso] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [resultado, setResultado] = useState<ResultadoLiquidacion | null>(null)
+  const [imprimiendo, setImprimiendo] = useState(false)
   // CC-09: dar de alta a un trabajador sin salir de la liquidación.
   const [creandoTrabajador, setCreandoTrabajador] = useState(false)
 
@@ -325,6 +327,7 @@ export function LiquidarQuincenaPage() {
     return (
       <div className="max-w-3xl space-y-4">
         <Seccion titulo="Liquidación guardada" descripcion="Se guardó un pago por cada trabajador de la lista.">
+          <Aviso error={error} ok={null} />
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <dt className="text-xs text-slate-500">Trabajadores</dt>
@@ -364,6 +367,20 @@ export function LiquidarQuincenaPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={CLASE_BOTON} onClick={() => setResultado(null)}>
               Liquidar otra obra
+            </button>
+            <button
+              type="button"
+              className={CLASE_BOTON_SECUNDARIO}
+              disabled={imprimiendo}
+              onClick={() => {
+                setImprimiendo(true)
+                setError(null)
+                imprimirDesprendibles(resultado.pagos.map((p) => p.id))
+                  .catch((err: Error) => setError(err.message))
+                  .finally(() => setImprimiendo(false))
+              }}
+            >
+              {imprimiendo ? 'Preparando...' : 'Imprimir desprendibles'}
             </button>
             <Link to={`/nomina/liquidaciones/${proyectoId}/${periodoInicio}/${periodoFin}`} className={CLASE_BOTON_SECUNDARIO}>
               Ver o corregir esta liquidación

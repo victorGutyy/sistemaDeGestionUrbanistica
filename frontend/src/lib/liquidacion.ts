@@ -58,7 +58,9 @@ const aPesos = (valor: number) => Math.round(Number(valor.toFixed(6)))
 
 // ---- Otros pagos (CC-10, RF-PER-28): prima de servicios, bonificación u otro, con el valor que se digita ----
 
-export type TipoOtroPago = 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO'
+// CC-14 (RF-PER-35): 'LIQUIDACION_RETIRO' es otro pago más (suma), pero no se ofrece en la lista: solo se escribe desde "Liquidar retiro"
+// y solo la recibe un trabajador retirado.
+export type TipoOtroPago = 'PRIMA_SERVICIOS' | 'BONIFICACION' | 'OTRO_PAGO' | 'LIQUIDACION_RETIRO'
 
 export const TIPOS_OTRO_PAGO: { tipo: TipoOtroPago; etiqueta: string }[] = [
   { tipo: 'PRIMA_SERVICIOS', etiqueta: 'Prima de servicios' },
@@ -66,8 +68,8 @@ export const TIPOS_OTRO_PAGO: { tipo: TipoOtroPago; etiqueta: string }[] = [
   { tipo: 'OTRO_PAGO', etiqueta: 'Otro pago' },
 ]
 
-export const esOtroPago = (tipo: string): tipo is TipoOtroPago => TIPOS_OTRO_PAGO.some((t) => t.tipo === tipo)
-export const etiquetaOtroPago = (tipo: string) => TIPOS_OTRO_PAGO.find((t) => t.tipo === tipo)?.etiqueta ?? tipo
+export const esOtroPago = (tipo: string): tipo is TipoOtroPago => tipo === 'LIQUIDACION_RETIRO' || TIPOS_OTRO_PAGO.some((t) => t.tipo === tipo)
+export const etiquetaOtroPago = (tipo: string) => (tipo === 'LIQUIDACION_RETIRO' ? 'Liquidación por retiro' : (TIPOS_OTRO_PAGO.find((t) => t.tipo === tipo)?.etiqueta ?? tipo))
 
 export interface LineaOtroPago {
   clave: number
@@ -89,8 +91,11 @@ export const otrosPagosParaEnviar = (lineas: LineaOtroPago[]) =>
     .map((l) => ({ tipo: l.tipo, valor: String(aNumeroLiquidacion(l.valor)), descripcion: l.descripcion.trim() || undefined }))
 
 // Un mensaje si alguna línea con valor es un "otro pago" sin decir de qué es (el servidor también lo exige); null si todo está bien.
-export const errorOtrosPagos = (lineas: LineaOtroPago[]): string | null =>
-  lineas.some((l) => aNumeroLiquidacion(l.valor) > 0 && l.tipo === 'OTRO_PAGO' && l.descripcion.trim() === '') ? 'escribe de qué es el "otro pago" (por ejemplo "Auxilio de transporte")' : null
+export const errorOtrosPagos = (lineas: LineaOtroPago[]): string | null => {
+  if (lineas.some((l) => aNumeroLiquidacion(l.valor) > 0 && l.tipo === 'OTRO_PAGO' && l.descripcion.trim() === '')) return 'escribe de qué es el "otro pago" (por ejemplo "Auxilio de transporte")'
+  if (lineas.some((l) => aNumeroLiquidacion(l.valor) > 0 && l.tipo === 'LIQUIDACION_RETIRO' && l.descripcion.trim() === '')) return 'escribe el concepto de cada renglón de la liquidación por retiro (por ejemplo "Cesantías")'
+  return null
+}
 
 export interface EntradaFila {
   dias: number

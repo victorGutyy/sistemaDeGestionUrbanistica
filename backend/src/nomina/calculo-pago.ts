@@ -8,7 +8,8 @@ export interface NovedadParaCalculo {
 }
 
 // CC-10: otros pagos al trabajador (prima de servicios, bonificación u otro). El sistema NO los calcula: suma el valor que se digita.
-export const TIPOS_OTROS_PAGOS: TipoNovedad[] = [TipoNovedad.PRIMA_SERVICIOS, TipoNovedad.BONIFICACION, TipoNovedad.OTRO_PAGO];
+// CC-14: la liquidación por retiro es un otro pago más (suma), pero solo la recibe un trabajador retirado (ver retiro.ts).
+export const TIPOS_OTROS_PAGOS: TipoNovedad[] = [TipoNovedad.PRIMA_SERVICIOS, TipoNovedad.BONIFICACION, TipoNovedad.OTRO_PAGO, TipoNovedad.LIQUIDACION_RETIRO];
 export const esOtroPago = (tipo: TipoNovedad): boolean => TIPOS_OTROS_PAGOS.includes(tipo);
 
 // Horas extra y otros pagos suman al pago; descuentos, anticipos e incapacidades restan (todo lo demás resta). Todo en

@@ -21,6 +21,7 @@ const ETIQUETA_NOVEDAD: Record<string, string> = {
   PRIMA_SERVICIOS: 'Prima de servicios',
   BONIFICACION: 'Bonificación',
   OTRO_PAGO: 'Otro pago',
+  LIQUIDACION_RETIRO: 'Liquidación por retiro',
 }
 
 export function TrabajadorDetallePage() {
@@ -72,6 +73,11 @@ export function TrabajadorDetallePage() {
               {trabajador.estado === 'ACTIVO' && (
                 <Link to={`/trabajadores/${trabajador.id}/pagos/nuevo`} className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
                   Registrar pago
+                </Link>
+              )}
+              {trabajador.estado === 'INACTIVO' && !trabajador.pagos.some((pago) => pago.novedades.some((n) => n.tipo === 'LIQUIDACION_RETIRO')) && (
+                <Link to={`/trabajadores/${trabajador.id}/liquidar-retiro`} className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                  Liquidar retiro
                 </Link>
               )}
             </>
@@ -154,7 +160,7 @@ export function TrabajadorDetallePage() {
                         {pago.novedades.map((novedad) => (
                           <li key={novedad.id} className="text-xs text-slate-600">
                             {ETIQUETA_NOVEDAD[novedad.tipo]}: {formatearCOP(novedad.valor)}
-                            {novedad.descripcion && ['PRIMA_SERVICIOS', 'BONIFICACION', 'OTRO_PAGO'].includes(novedad.tipo) ? ` (${novedad.descripcion})` : ''}
+                            {novedad.descripcion && ['PRIMA_SERVICIOS', 'BONIFICACION', 'OTRO_PAGO', 'LIQUIDACION_RETIRO'].includes(novedad.tipo) ? ` (${novedad.descripcion})` : ''}
                           </li>
                         ))}
                       </ul>

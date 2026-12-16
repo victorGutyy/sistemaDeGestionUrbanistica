@@ -132,7 +132,7 @@ export function CorregirPagoForm({ pago, diasPeriodo, mediosPago, cuentas, onGua
         {campoFila('anticipo', 'Anticipo', <input id={id('anticipo')} inputMode="numeric" value={anticipo} onChange={(e) => setAnticipo(soloDigitos(e.target.value))} className={claseFila} />)}
         {campoFila('descuento', 'Descuento', <input id={id('descuento')} inputMode="numeric" value={descuento} onChange={(e) => setDescuento(soloDigitos(e.target.value))} className={claseFila} />)}
       </div>
-      <OtrosPagosEditor idBase={`corregir-${pago.id}-otros`} lineas={otros} onChange={setOtros} sinDias={entrada.dias === 0} />
+      <OtrosPagosEditor idBase={`corregir-${pago.id}-otros`} lineas={otros} onChange={setOtros} sinDias={entrada.dias === 0} retiro={otros.some((l) => l.tipo === 'LIQUIDACION_RETIRO')} />
       {(otrasResta > 0 || otrasSuma > 0) && (
         <p className="text-xs text-slate-500">
           Este pago también tiene otras novedades (incapacidad u horas extra de antes) que se conservan y cuentan en el total.

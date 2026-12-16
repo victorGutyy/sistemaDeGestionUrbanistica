@@ -11,6 +11,7 @@ export function LiquidacionesPage() {
   const [proyectoId, setProyectoId] = useState('')
   const [liquidaciones, setLiquidaciones] = useState<LiquidacionResumen[]>([])
   const [cargando, setCargando] = useState(true)
+  const [soloPorFirmar, setSoloPorFirmar] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -28,6 +29,9 @@ export function LiquidacionesPage() {
       .catch((err: Error) => setError(err.message))
       .finally(() => setCargando(false))
   }, [proyectoId])
+
+  // Sin firmar = sin imprimir o impreso por firmar: ambos faltan para tener la prueba de que el trabajador recibió el pago.
+  const visibles = soloPorFirmar ? liquidaciones.filter((l) => l.desprendibles.sinImprimir + l.desprendibles.porFirmar > 0) : liquidaciones
 
   return (
     <div className="max-w-5xl space-y-4">
@@ -61,10 +65,15 @@ export function LiquidacionesPage() {
         </select>
       </div>
 
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={soloPorFirmar} onChange={(e) => setSoloPorFirmar(e.target.checked)} />
+        Solo las que tienen desprendibles sin firmar
+      </label>
+
       {error && <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+        <table className="w-full min-w-[48rem] text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
             <tr>
               <th className="px-4 py-3 font-medium">Obra</th>
@@ -73,18 +82,19 @@ export function LiquidacionesPage() {
               <th className="px-4 py-3 font-medium">Devengado</th>
               <th className="px-4 py-3 font-medium">Pagado</th>
               <th className="px-4 py-3 font-medium">Último pago</th>
+              <th className="px-4 py-3 font-medium">Desprendibles</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody>
             {!cargando && liquidaciones.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
                   Todavía no hay liquidaciones{proyectoId ? ' de esta obra' : ''}.
                 </td>
               </tr>
             )}
-            {liquidaciones.map((l) => {
+            {visibles.map((l) => {
               const inicio = fechaParaInput(l.periodoInicio)
               const fin = fechaParaInput(l.periodoFin)
               return (
@@ -97,6 +107,11 @@ export function LiquidacionesPage() {
                   <td className="px-4 py-3">{formatearCOP(l.devengado)}</td>
                   <td className="px-4 py-3 font-medium">{formatearCOP(l.pagado)}</td>
                   <td className="px-4 py-3">{l.ultimaFechaPago ? formatearFecha(l.ultimaFechaPago) : '—'}</td>
+                  <td className="px-4 py-3 text-xs">
+                    {l.desprendibles.sinImprimir > 0 && <span className="mr-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{l.desprendibles.sinImprimir} sin imprimir</span>}
+                    {l.desprendibles.porFirmar > 0 && <span className="mr-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{l.desprendibles.porFirmar} por firmar</span>}
+                    {l.desprendibles.sinImprimir === 0 && l.desprendibles.porFirmar === 0 && <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-green-800">Todos firmados</span>}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <Link to={`/nomina/liquidaciones/${l.proyecto.id}/${inicio}/${fin}`} className="text-blue-600 hover:underline">
                       Ver o corregir

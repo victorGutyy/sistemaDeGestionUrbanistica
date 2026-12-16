@@ -37,6 +37,12 @@ export class ActualizarEmpresaDto {
   @MaxLength(1000)
   textoLegalRecibo?: string;
 
+  // CC-14: texto de recibido a conformidad del desprendible de pago de nómina.
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  textoLegalDesprendible?: string;
+
   // Prefijo de los recibos de caja, p. ej. "RC-" → RC-000001.
   @IsOptional()
   @Matches(/^[A-Z0-9-]{1,10}$/, { message: 'prefijoRecibo admite de 1 a 10 caracteres: mayúsculas, números y guion' })

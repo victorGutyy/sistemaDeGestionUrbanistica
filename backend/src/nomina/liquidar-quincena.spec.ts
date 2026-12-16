@@ -90,6 +90,7 @@ function crearTxFalso() {
     proyecto: { findUnique: vi.fn() },
     trabajador: { findMany: vi.fn() },
     pagoNomina: { findMany: vi.fn(), create: vi.fn() },
+    novedadNomina: { findMany: vi.fn().mockResolvedValue([]) },
     registroAuditoria: { create: vi.fn() },
   };
   return tx;
@@ -102,6 +103,7 @@ const trabajador = (id: string, nombre: string, valorDia: string | null = '60000
   documento: `DOC-${id}`,
   valorDia: valorDia ? D(valorDia) : null,
   estado,
+  fechaRetiro: estado === EstadoTrabajador.ACTIVO ? null : new Date(2026, 9, 12),
 });
 
 describe('liquidarQuincenaEnTx (un pago por trabajador y obra)', () => {
@@ -178,8 +180,46 @@ describe('liquidarQuincenaEnTx (un pago por trabajador y obra)', () => {
     tx.trabajador.findMany.mockResolvedValue([]);
     await expect(ejecutar()).rejects.toBeInstanceOf(NotFoundException);
     tx.trabajador.findMany.mockResolvedValue([trabajador('trab-1', 'Ana Prueba', '60000', EstadoTrabajador.INACTIVO)]);
-    await expect(ejecutar()).rejects.toThrow(/retirados: Ana Prueba/);
+    await expect(ejecutar()).rejects.toThrow(/Ana Prueba figura como retirado \(estado Retirado\): solo se le paga con su liquidación por retiro/);
     expect(tx.pagoNomina.create).not.toHaveBeenCalled();
+  });
+
+  describe('CC-14 (RF-PER-35): liquidación por retiro', () => {
+    const retiro = (valor = '2500000', descripcion: string | undefined = 'Cesantías, vacaciones y prima') => ({
+      pagos: [{ trabajadorId: 'trab-1', dias: '5', otrosPagos: [{ tipo: TipoNovedad.LIQUIDACION_RETIRO, valor, descripcion }] }],
+    });
+
+    it('a un retirado se le paga con su liquidación: suma al devengado y a lo pagado y la auditoría lo dice', async () => {
+      tx.trabajador.findMany.mockResolvedValue([trabajador('trab-1', 'Ana Prueba', '60000', EstadoTrabajador.INACTIVO)]);
+      const resultado = await ejecutar(retiro());
+      const data = tx.pagoNomina.create.mock.calls[0][0].data;
+      expect(data.valorOtrosPagos.toString()).toBe('2500000');
+      expect(data.valorDevengado.toString()).toBe('2800000'); // 5 x 60.000 + 2.500.000
+      expect(data.novedades.create).toEqual([expect.objectContaining({ tipo: TipoNovedad.LIQUIDACION_RETIRO, descripcion: 'Cesantías, vacaciones y prima' })]);
+      expect(resultado.totales.pagado.toString()).toBe('2800000');
+      expect(JSON.stringify(tx.registroAuditoria.create.mock.calls[0][0])).toContain('Liquidó el retiro de Ana Prueba');
+    });
+
+    it('solo se le paga a un retirado: a un trabajador activo se le rechaza', async () => {
+      await expect(ejecutar(retiro())).rejects.toThrow(/solo se le paga a un trabajador retirado/);
+      expect(tx.pagoNomina.create).not.toHaveBeenCalled();
+    });
+
+    it('se paga una sola vez', async () => {
+      tx.trabajador.findMany.mockResolvedValue([trabajador('trab-1', 'Ana Prueba', '60000', EstadoTrabajador.INACTIVO)]);
+      tx.novedadNomina.findMany.mockResolvedValue([{ pago: { trabajadorId: 'trab-1' } }]);
+      await expect(ejecutar(retiro())).rejects.toMatchObject({ response: expect.objectContaining({ codigo: 'LIQUIDACION_RETIRO_REPETIDA' }) });
+      expect(tx.pagoNomina.create).not.toHaveBeenCalled();
+    });
+
+    it('el período no puede empezar después de la fecha de retiro', async () => {
+      tx.trabajador.findMany.mockResolvedValue([{ ...trabajador('trab-1', 'Ana Prueba', '60000', EstadoTrabajador.INACTIVO), fechaRetiro: new Date(2026, 8, 20) }]);
+      await expect(ejecutar(retiro())).rejects.toThrow(/no puede empezar después de su fecha de retiro \(20\/09\/2026\)/);
+    });
+
+    it('cada renglón de la liquidación lleva su concepto', () => {
+      expect(() => prepararLiquidacion(dto(retiro('1000000', '   ')), null)).toThrow(/concepto/);
+    });
   });
 
   it('RF-PER-23: no permite un segundo pago del mismo trabajador en la misma obra y período', async () => {

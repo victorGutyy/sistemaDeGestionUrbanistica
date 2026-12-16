@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { validarCuentaDestino } from '../abonos/validar-pago.js';
 import { registrarAuditoria } from '../auditoria/auditoria.js';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado.js';
@@ -6,8 +6,9 @@ import { exigirFechaAbiertaEnTx } from '../cierres-caja/fecha-abierta.js';
 import { parsearFechaLocal, formatearFechaISO } from '../common/fecha.util.js';
 import { formatearCOP } from '../common/formato.util.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { EstadoProyecto, MedioPago } from '../generated/prisma/enums.js';
+import { EstadoProyecto, MedioPago, TipoNovedad } from '../generated/prisma/enums.js';
 import { calcularPagoPorDias, esOtroPago } from './calculo-pago.js';
+import { exigirReglaDeRetiro } from './retiro.js';
 import type { CorregirPagoNominaDto } from './dto/corregir-pago-nomina.dto.js';
 import { CLAVE_BLOQUEO_NOMINA, exigirFechaReal, prepararNovedades, prepararOtrosPagos, type AvisoLiquidacion, type NovedadPreparada } from './liquidar-quincena.js';
 
@@ -78,7 +79,7 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
 
   const pago = await tx.pagoNomina.findUnique({
     where: { id: pagoId },
-    include: { novedades: true, trabajador: { select: { id: true, nombre: true, documento: true } }, proyecto: { select: { id: true, nombre: true, estado: true } } },
+    include: { novedades: true, trabajador: { select: { id: true, nombre: true, documento: true, estado: true, fechaRetiro: true } }, proyecto: { select: { id: true, nombre: true, estado: true } } },
   });
   if (!pago) throw new NotFoundException(`No existe el pago de nómina ${pagoId}`);
   if (!pago.proyecto || pago.dias === null || pago.valorDia === null) {
@@ -115,6 +116,16 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
   const guardadas: NovedadPreparada[] = pago.novedades.map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion ?? undefined }));
   const novedades: NovedadPreparada[] = dto.novedades !== undefined ? prepararNovedades(dto.novedades, 'Novedades: ') : guardadas.filter((n) => !esOtroPago(n.tipo));
   const otrosPagos: NovedadPreparada[] = dto.otrosPagos !== undefined ? prepararOtrosPagos(dto.otrosPagos, 'Otros pagos: ') : guardadas.filter((n) => esOtroPago(n.tipo));
+  // CC-14 (RF-PER-35): corregir no puede dejar a un retirado sin su liquidación ni dársela a quien sigue activo ni repetirla.
+  const retiroEnOtroPago = await tx.novedadNomina.findFirst({
+    where: { tipo: TipoNovedad.LIQUIDACION_RETIRO, pago: { trabajadorId: pago.trabajadorId, id: { not: pago.id } } },
+    select: { id: true },
+  });
+  exigirReglaDeRetiro(pago.trabajador, otrosPagos, {
+    inicioPeriodo: pago.periodoInicio,
+    yaTieneLiquidacionDeRetiro: retiroEnOtroPago !== null,
+    soloConLiquidacion: guardadas.some((n) => n.tipo === TipoNovedad.LIQUIDACION_RETIRO),
+  });
   const observaciones = dto.observaciones !== undefined ? dto.observaciones.trim() : (pago.observaciones ?? '');
 
   let calculo;
@@ -142,6 +153,16 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
   };
   if (JSON.stringify(antes) === JSON.stringify(despues)) {
     throw new BadRequestException('No hay nada que corregir: los datos son los mismos del pago');
+  }
+
+  // CC-14 (RF-PER-34): con el desprendible ya firmado por el trabajador, lo pagado es lo que firmó. Corregir el pago dejaría el
+  // soporte firmado diciendo otra cosa: primero se anula el soporte (con motivo) y después se corrige.
+  const firmado = await tx.desprendibleNomina.findFirst({
+    where: { pagoId: pago.id, anuladoEn: null, soportes: { some: { anuladoEn: null } } },
+    select: { numeroTexto: true },
+  });
+  if (firmado) {
+    throw new ConflictException(`El desprendible ${firmado.numeroTexto} ya está firmado por el trabajador. Anula su soporte firmado (con el motivo) antes de corregir el pago`);
   }
 
   // Los días que ya tiene en otras obras durante el mismo período, para avisar si la suma pasa de los días del período.
@@ -181,6 +202,24 @@ export async function corregirPagoEnTx(tx: Prisma.TransactionClient, pagoId: str
         : {}),
     },
   });
+
+  // CC-14: el desprendible ya impreso dejó de coincidir con lo pagado: se anula (queda como historia con su número) y al
+  // imprimir de nuevo sale uno nuevo. El número anulado no se reutiliza.
+  const desprendible = await tx.desprendibleNomina.findFirst({ where: { pagoId: pago.id, anuladoEn: null } });
+  if (desprendible) {
+    await tx.desprendibleNomina.update({
+      where: { id: desprendible.id },
+      data: { anuladoEn: new Date(), anuladoPorId: usuario.id, motivoAnulacion: `El pago se corrigió: ${motivo}` },
+    });
+    await registrarAuditoria(tx, {
+      usuario,
+      accion: 'NOMINA_DESPRENDIBLE_ANULAR',
+      entidad: 'NOMINA',
+      entidadId: pago.id,
+      resumen: `Anuló el desprendible ${desprendible.numeroTexto} de ${pago.trabajador.nombre} porque el pago se corrigió: ${motivo}`,
+      antes: { numeroTexto: desprendible.numeroTexto },
+    });
+  }
 
   await registrarAuditoria(tx, {
     usuario,

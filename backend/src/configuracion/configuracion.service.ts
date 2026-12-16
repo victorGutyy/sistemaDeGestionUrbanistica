@@ -59,7 +59,7 @@ const CONTENT_TYPE_IMAGEN: Record<TipoImagen, string> = {
 };
 
 // Campos de la configuración que se dejan en la auditoría (nunca el logo en bruto ni nada interno).
-const CAMPOS_EMPRESA = ['razonSocial', 'nombreComercial', 'nit', 'direccion', 'telefonos', 'correo', 'colorPrimario', 'textoLegalRecibo', 'prefijoRecibo'] as const;
+const CAMPOS_EMPRESA = ['razonSocial', 'nombreComercial', 'nit', 'direccion', 'telefonos', 'correo', 'colorPrimario', 'textoLegalRecibo', 'textoLegalDesprendible', 'prefijoRecibo'] as const;
 const CAMPOS_PARAMETROS = [
   'porcentajeCuotaInicial',
   'plazoMaximoMeses',
@@ -176,6 +176,7 @@ export class ConfiguracionService {
           correo: dto.correo ?? null,
           colorPrimario: dto.colorPrimario.toLowerCase(),
           textoLegalRecibo: dto.textoLegalRecibo ?? null,
+          textoLegalDesprendible: dto.textoLegalDesprendible ?? null,
           ...(dto.prefijoRecibo ? { prefijoRecibo: dto.prefijoRecibo } : {}),
         },
       });

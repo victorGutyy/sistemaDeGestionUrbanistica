@@ -109,6 +109,7 @@ function SeccionEmpresa({ empresa, onGuardada }: { empresa: EmpresaConfig; onGua
   const [correo, setCorreo] = useState(empresa.correo ?? '')
   const [colorPrimario, setColorPrimario] = useState(empresa.colorPrimario)
   const [textoLegal, setTextoLegal] = useState(empresa.textoLegalRecibo ?? '')
+  const [textoDesprendible, setTextoDesprendible] = useState(empresa.textoLegalDesprendible ?? '')
   const [prefijoRecibo, setPrefijoRecibo] = useState(empresa.prefijoRecibo)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -137,6 +138,7 @@ function SeccionEmpresa({ empresa, onGuardada }: { empresa: EmpresaConfig; onGua
         correo: correo.trim() || undefined,
         colorPrimario,
         textoLegalRecibo: textoLegal.trim() || undefined,
+        textoLegalDesprendible: textoDesprendible.trim() || undefined,
         prefijoRecibo: prefijoRecibo.trim(),
       })
       onGuardada(guardada)
@@ -267,6 +269,14 @@ function SeccionEmpresa({ empresa, onGuardada }: { empresa: EmpresaConfig; onGua
 
         <Campo id="textoLegal" etiqueta="Texto legal al pie del recibo" ayuda="Opcional. Se imprime al final de cada recibo de pago.">
           <textarea id="textoLegal" rows={3} maxLength={1000} value={textoLegal} onChange={(e) => setTextoLegal(e.target.value)} className={CLASE_INPUT} />
+        </Campo>
+
+        <Campo
+          id="textoDesprendible"
+          etiqueta="Texto de recibido del desprendible de pago"
+          ayuda="Opcional. Se imprime sobre la firma del trabajador en cada desprendible de nómina. Si lo dejas vacío sale: «Declaro que recibí el pago descrito en este desprendible.»"
+        >
+          <textarea id="textoDesprendible" rows={3} maxLength={1000} value={textoDesprendible} onChange={(e) => setTextoDesprendible(e.target.value)} className={CLASE_INPUT} />
         </Campo>
 
         <button type="submit" disabled={enviando} className={CLASE_BOTON}>

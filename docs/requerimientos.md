@@ -785,3 +785,37 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 |---|---|
 | Si la empresa necesita la asistencia por trabajador de las capacitaciones de la ARL (hoy solo el número de asistentes) | RF-SST-24 |
 | Si las capacitaciones externas deben contar para la cobertura del plan o para el cumplimiento de los estándares mínimos | RF-SST-26 |
+
+### CC-14 · 16 de diciembre de 2026 · Desprendible de pago, soporte firmado y liquidación por retiro
+
+**Origen.** Al liquidar la quincena el administrador necesita imprimir el desprendible de pago de cada trabajador, que el trabajador lo firme al recibirlo y poder guardar en el sistema el soporte firmado (PDF o foto) como prueba de que recibió el pago. Además, poder liquidar a un trabajador cuando se retira de la empresa como otro pago de nómina. Construye RF-PER-08, que había quedado fuera en CC-05.
+
+| ID | Requerimiento | Prioridad | Etapa |
+|---|---|---|---|
+| RF-PER-33 | **Imprimir el desprendible de pago** (cumple RF-PER-08 en su parte imprimible): un desprendible por cada pago de nómina (trabajador, obra y período; quien trabajó en dos obras recibe dos). Trae los datos de la empresa, un **consecutivo propio** (N-000001, sin saltos ni repetidos, nunca reutilizado), trabajador, obra, período, fecha y medio de pago, el detalle (días por valor día, horas extra, otros pagos como la prima, descuentos y anticipos), lo devengado, los descuentos, el **neto pagado** en número y letras, el texto de recibido a conformidad (editable por el gerente en Configuración) y espacio para firma, cédula y fecha de recibido. Se imprime uno solo o **todos los de una liquidación** en un PDF con dos por hoja. El primer clic lo emite y los siguientes entregan el mismo documento. Si el pago se corrige (RF-PER-26), el desprendible vigente se anula con su motivo y se emite uno nuevo con otro número | Debe | 3 |
+| RF-PER-34 | **Soporte firmado del desprendible**: adjuntar el desprendible firmado por el trabajador (PDF, PNG o JPG de hasta 10 MB) con la fecha en que lo firmó; el desprendible muestra su estado (sin imprimir, por firmar o firmado) y se filtran los pendientes por firmar. Un soporte equivocado no se borra: se anula con motivo y se adjunta el correcto. Con un soporte firmado vigente el pago ya no se puede corregir hasta anular ese soporte con motivo. Se abre solo con sesión y permiso, y todo queda auditado. En la lista de liquidaciones cada una muestra cuántos desprendibles están sin imprimir, por firmar y firmados, y se pueden filtrar las que tienen alguno sin firmar | Debe | 3 |
+| RF-PER-35 | **Liquidación por retiro como otro pago de nómina**: un nuevo tipo de otro pago, "Liquidación por retiro", con el valor que se digita y una descripción obligatoria (el sistema **no calcula** cesantías, intereses, prima, vacaciones ni indemnización: lo digita quien liquida, validado por el asesor laboral). Un trabajador retirado solo se puede pagar con este concepto y una sola vez; se liquida desde su ficha, aparece en su desprendible para firma y suma al costo de la obra y a lo pagado como los demás otros pagos (RF-PER-28). La liquidación puede llevar varios renglones (un concepto cada uno, con su valor y su descripción) y se carga a la obra que el usuario elige, con los días del último período y los anticipos o descuentos pendientes en el mismo pago | Debe | 3 |
+
+**Reglas de negocio.**
+- El desprendible es una fotografía (`contenido`) de lo impreso el día que se emitió, igual que el recibo de caja: si luego cambia el valor día, la obra o la configuración de la empresa, el ya emitido no cambia. La base impide borrarlo o editarlo; solo se anula (fecha, quién y motivo completos) y a lo sumo hay uno vigente por pago.
+- Consecutivo: serie `DESPRENDIBLE_NOMINA` con el mecanismo genérico (`siguienteConsecutivo`, dentro de la transacción de la emisión). Se numera en orden alfabético por trabajador para que la pila impresa sea fácil de repartir.
+- Permisos: emitir e imprimir con `nomina.gestionar` (gerente y administrador); no se agregan permisos (siguen 46). El PDF se descarga solo con sesión y permiso `nomina.ver`. El contratista SST y Consulta no ven nómina. Soporte técnico (solo lectura) no emite.
+- Auditoría: `NOMINA_DESPRENDIBLE_EMITIR`, `NOMINA_DESPRENDIBLE_ANULAR`, `NOMINA_DESPRENDIBLE_SOPORTE_ADJUNTAR` y `NOMINA_DESPRENDIBLE_SOPORTE_ANULAR`.
+- Soporte firmado (RF-PER-34): tabla propia `SoporteDesprendible` (no `DocumentoTrabajador`, para que el contratista SST nunca vea nómina). Adjuntar y anular con `nomina.gestionar`; abrirlo con `nomina.ver`. La fecha de firma no puede ser futura ni anterior al día en que se emitió el desprendible. A lo sumo un soporte vigente por desprendible; la base impide borrarlos, editarlos y adjuntar a un desprendible ya reemplazado. Un pago con el desprendible firmado no se corrige hasta anular el soporte.
+- Migraciones aditivas `20261216204700_desprendible_nomina` (Paso 1: tabla `DesprendibleNomina` y la columna opcional `ConfiguracionEmpresa.textoLegalDesprendible`), `20261216210153_soporte_desprendible` (Paso 2: tabla `SoporteDesprendible`) y `20261216211500_liquidacion_retiro` (Paso 3: un valor del enum `TipoNovedad`). Hay que respaldar antes de desplegar; no hace falta `sembrar-catalogos.sh`.
+
+- Liquidación por retiro (RF-PER-35): valor nuevo `LIQUIDACION_RETIRO` en `TipoNovedad` (migración aditiva `20261216211500_liquidacion_retiro`). Reglas puras en `nomina/retiro.ts`: solo la recibe un trabajador retirado, una sola vez por trabajador (aunque se reactive y se retire de nuevo), el período no puede empezar después de la fecha de retiro, y a un retirado solo se le liquida con ella (sin quincena común). Al corregir ese pago no se le puede quitar la liquidación ni repetirla. La pantalla "Liquidar retiro" está en la ficha del trabajador retirado (`/trabajadores/:id/liquidar-retiro`, `nomina.gestionar`) y se corrige después con la pantalla de Liquidaciones.
+
+**Estado.** Pasos 1 (RF-PER-33), 2 (RF-PER-34) y 3 (RF-PER-35) construidos y verificados en la demostración; sin commit ni despliegue.
+
+**No se incluye.** Calcular prestaciones o la liquidación final, paz y salvo y certificados laborales, enviar el desprendible por correo (parte de RF-PER-08 que queda fuera) o WhatsApp, y la firma electrónica dentro de la plataforma (solo se adjunta el documento ya firmado en papel).
+
+**Presupuesto.** Se toma como dentro del presupuesto (aprobado por el desarrollador el 16/12/2026); a confirmar con el cliente.
+
+**Puntos por confirmar derivados de este cambio:**
+
+| Punto | Requerimientos afectados |
+|---|---|
+| Texto de recibido a conformidad que debe llevar el desprendible (concepto de la abogada); mientras no se defina sale una frase neutra | RF-PER-33 |
+| Si el desprendible debe enviarse también por correo al trabajador | RF-PER-08 |
+| Obra a la que se carga la liquidación por retiro (hoy la elige el usuario y sugiere la del último pago) y si el cliente prefiere un listado fijo de conceptos en lugar de renglones libres (hoy son libres) | RF-PER-35 |

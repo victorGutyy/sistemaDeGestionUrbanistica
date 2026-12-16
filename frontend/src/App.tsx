@@ -48,6 +48,7 @@ import { CargosNominaPage } from './pages/CargosNominaPage'
 import { LiquidacionDetallePage } from './pages/LiquidacionDetallePage'
 import { LiquidacionesPage } from './pages/LiquidacionesPage'
 import { LiquidarQuincenaPage } from './pages/LiquidarQuincenaPage'
+import { LiquidarRetiroPage } from './pages/LiquidarRetiroPage'
 import { NominaPage } from './pages/NominaPage'
 import { ProyectoDetallePage } from './pages/ProyectoDetallePage'
 import { ProyectoFinanzasPage } from './pages/ProyectoFinanzasPage'
@@ -138,6 +139,7 @@ function App() {
                 <Route path="/nomina/liquidaciones/:proyectoId/:inicio/:fin" element={<LiquidacionDetallePage />} />
                 <Route path="/trabajadores/nuevo" element={<RegistrarTrabajadorPage />} />
                 <Route path="/trabajadores/:id/pagos/nuevo" element={<RegistrarPagoNominaPage />} />
+                <Route path="/trabajadores/:id/liquidar-retiro" element={<LiquidarRetiroPage />} />
                 <Route path="/trabajadores/:id/editar" element={<EditarTrabajadorPage />} />
                 <Route path="/trabajadores/:id" element={<TrabajadorDetallePage />} />
               </Route>

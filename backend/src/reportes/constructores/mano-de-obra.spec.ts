@@ -189,7 +189,7 @@ describe('otros pagos en el reporte de mano de obra (CC-10)', () => {
     const secciones = construirManoDeObra(CON_OTROS);
     expect(secciones).toHaveLength(5);
     const otros = secciones[4];
-    expect(otros.titulo).toBe('Otros pagos (prima, bonificaciones)');
+    expect(otros.titulo).toBe('Otros pagos (prima, bonificaciones, liquidaciones por retiro)');
     expect(otros.filas.map((f) => [f.trabajador, f.concepto, f.valor])).toEqual([
       ['Beto Inventado', 'Bonificación', '80000'],
       ['Ana Inventada', 'Prima de servicios (Prima de junio)', '300000'],

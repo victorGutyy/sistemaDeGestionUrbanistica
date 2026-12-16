@@ -33,6 +33,9 @@ export class NominaService {
     await this.configuracion.exigirMedioPagoActivo(dto.medioPago);
     const cuentaId = await validarCuentaDestino(this.prisma, dto.medioPago, dto.cuentaId, 'de donde salió el dinero');
 
+    if ((dto.novedades ?? []).some((novedad) => novedad.tipo === 'LIQUIDACION_RETIRO')) {
+      throw new BadRequestException('La liquidación por retiro se registra con "Liquidar retiro", desde la ficha del trabajador');
+    }
     const novedades = (dto.novedades ?? []).map((novedad) => ({
       tipo: novedad.tipo,
       valor: new Prisma.Decimal(novedad.valor),
@@ -111,7 +114,27 @@ export class NominaService {
     const ids = [...new Set(grupos.map((g) => g.proyectoId).filter((id): id is string => id !== null))];
     const proyectos = await this.prisma.proyecto.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true } });
     const nombres = new Map(proyectos.map((p) => [p.id, p.nombre]));
+
+    // CC-14: cuántos desprendibles de cada liquidación están sin imprimir, por firmar o firmados.
+    const estados = await this.prisma.$queryRaw<{ proyectoId: string; periodoInicio: Date; periodoFin: Date; sinImprimir: bigint; porFirmar: bigint; firmados: bigint }[]>`
+      SELECT p."proyectoId", p."periodoInicio", p."periodoFin",
+        COUNT(*) FILTER (WHERE d."id" IS NULL) AS "sinImprimir",
+        COUNT(*) FILTER (WHERE d."id" IS NOT NULL AND s."id" IS NULL) AS "porFirmar",
+        COUNT(*) FILTER (WHERE s."id" IS NOT NULL) AS "firmados"
+      FROM "PagoNomina" p
+      LEFT JOIN "DesprendibleNomina" d ON d."pagoId" = p."id" AND d."anuladoEn" IS NULL
+      LEFT JOIN "SoporteDesprendible" s ON s."desprendibleId" = d."id" AND s."anuladoEn" IS NULL
+      WHERE p."proyectoId" IS NOT NULL AND (${filtros.proyectoId ?? null}::text IS NULL OR p."proyectoId" = ${filtros.proyectoId ?? null}::text)
+      GROUP BY p."proyectoId", p."periodoInicio", p."periodoFin"`;
+    const clave = (proyectoId: string | null, inicio: Date, fin: Date) => `${proyectoId}|${inicio.getTime()}|${fin.getTime()}`;
+    const porLiquidacion = new Map(estados.map((e) => [clave(e.proyectoId, e.periodoInicio, e.periodoFin), e]));
+
     return grupos.map((g) => ({
+      desprendibles: {
+        sinImprimir: Number(porLiquidacion.get(clave(g.proyectoId, g.periodoInicio, g.periodoFin))?.sinImprimir ?? 0),
+        porFirmar: Number(porLiquidacion.get(clave(g.proyectoId, g.periodoInicio, g.periodoFin))?.porFirmar ?? 0),
+        firmados: Number(porLiquidacion.get(clave(g.proyectoId, g.periodoInicio, g.periodoFin))?.firmados ?? 0),
+      },
       proyecto: { id: g.proyectoId as string, nombre: nombres.get(g.proyectoId as string) ?? '' },
       periodoInicio: g.periodoInicio,
       periodoFin: g.periodoFin,
@@ -206,7 +229,16 @@ export class NominaService {
         periodoInicio: filtros.periodoInicio ? parsearFechaLocal(filtros.periodoInicio) : undefined,
         periodoFin: filtros.periodoFin ? parsearFechaLocal(filtros.periodoFin) : undefined,
       },
-      include: { novedades: true, trabajador: true, proyecto: { select: { id: true, nombre: true } } },
+      include: {
+        novedades: true,
+        trabajador: true,
+        proyecto: { select: { id: true, nombre: true } },
+        // CC-14: el desprendible vigente del pago (si ya se imprimió), para mostrar su número.
+        desprendibles: {
+          where: { anuladoEn: null },
+          select: { id: true, numeroTexto: true, soportes: { where: { anuladoEn: null }, select: { id: true, fechaFirma: true, nombreOriginal: true, tipoMime: true } } },
+        },
+      },
       orderBy: { fechaPago: 'desc' },
     });
   }

@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
-import { EstadoCierre, EstadoProyecto, MedioPago, TipoNovedad } from '../generated/prisma/enums.js';
+import { EstadoCierre, EstadoProyecto, EstadoTrabajador, MedioPago, TipoNovedad } from '../generated/prisma/enums.js';
 import { auditoriaDe } from '../test-utils/auditoria.js';
 import { usuarioDePrueba } from '../test-utils/usuario-prueba.js';
 import { corregirPagoEnTx } from './corregir-pago.js';
@@ -32,7 +32,7 @@ function pagoBase(cambios: Record<string, unknown> = {}) {
     medioPago: MedioPago.EFECTIVO,
     cuentaId: null,
     novedades: [{ id: 'n-1', pagoId: 'pago-1', tipo: TipoNovedad.ANTICIPO, valor: D('100000'), descripcion: null }],
-    trabajador: { id: 'trab-1', nombre: 'Ana Prueba', documento: 'DOC-1' },
+    trabajador: { id: 'trab-1', nombre: 'Ana Prueba', documento: 'DOC-1', estado: EstadoTrabajador.ACTIVO, fechaRetiro: null },
     proyecto: { id: 'obra-1', nombre: 'Obra de prueba', estado: EstadoProyecto.ACTIVO },
     ...cambios,
   };
@@ -44,6 +44,8 @@ function crearTxFalso() {
     cierreCaja: { findFirst: vi.fn().mockResolvedValue(null) },
     cuentaBancaria: { findUnique: vi.fn() },
     pagoNomina: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn().mockResolvedValue({}) },
+    novedadNomina: { findFirst: vi.fn().mockResolvedValue(null) },
+    desprendibleNomina: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn().mockResolvedValue({}) },
     registroAuditoria: { create: vi.fn() },
   };
 }
@@ -56,6 +58,46 @@ describe('corregirPagoEnTx (CC-09, corregir un pago ya liquidado)', () => {
     tx = crearTxFalso();
     tx.pagoNomina.findUnique.mockResolvedValue(pagoBase());
   });
+  it('CC-14 RF-PER-35: corregir la liquidación por retiro mantiene su regla (un retirado, una sola vez)', async () => {
+    const retirado = { id: 'trab-1', nombre: 'Ana Prueba', documento: 'DOC-1', estado: EstadoTrabajador.INACTIVO, fechaRetiro: new Date(2026, 9, 12) };
+    const conRetiro = pagoBase({ trabajador: retirado, novedades: [{ id: 'n-9', pagoId: 'pago-1', tipo: TipoNovedad.LIQUIDACION_RETIRO, valor: D('2000000'), descripcion: 'Cesantías' }] });
+    tx.pagoNomina.findUnique.mockResolvedValue(conRetiro);
+    // Cambiar los días conserva la liquidación: se puede.
+    await corregir({ dias: '8' });
+    expect(tx.pagoNomina.update).toHaveBeenCalled();
+    // Quitarla del pago de un retirado no se puede (quedaría sin su liquidación).
+    tx.pagoNomina.update.mockClear();
+    await expect(corregir({ otrosPagos: [] })).rejects.toThrow(/solo se le paga con su liquidación por retiro/);
+    expect(tx.pagoNomina.update).not.toHaveBeenCalled();
+    // Tampoco se puede repetir si ya existe en otro pago.
+    tx.novedadNomina.findFirst.mockResolvedValue({ id: 'n-otra' });
+    await expect(corregir({ dias: '9' })).rejects.toThrow(/ya tiene su liquidación por retiro/);
+  });
+
+  it('CC-14: anula el desprendible vigente del pago corregido y lo deja en la auditoría', async () => {
+    // La primera consulta es la del soporte firmado (no hay); la segunda, la del desprendible vigente.
+    tx.desprendibleNomina.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'desp-1', numeroTexto: 'N-000007' });
+    await corregir({ dias: '12' });
+    expect(tx.desprendibleNomina.update).toHaveBeenCalledWith({
+      where: { id: 'desp-1' },
+      data: expect.objectContaining({ anuladoPorId: USUARIO.id, motivoAnulacion: expect.stringContaining(MOTIVO) }),
+    });
+    expect(tx.registroAuditoria.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ accion: 'NOMINA_DESPRENDIBLE_ANULAR' }) }));
+  });
+
+  it('CC-14 RF-PER-34: con el desprendible firmado por el trabajador no se corrige el pago hasta anular el soporte', async () => {
+    tx.desprendibleNomina.findFirst.mockResolvedValueOnce({ numeroTexto: 'N-000007' });
+    await expect(corregir({ dias: '12' })).rejects.toThrow(/N-000007 ya está firmado/);
+    expect(tx.pagoNomina.update).not.toHaveBeenCalled();
+    expect(tx.desprendibleNomina.update).not.toHaveBeenCalled();
+    expect(tx.registroAuditoria.create).not.toHaveBeenCalled();
+  });
+
+  it('CC-14: sin desprendible vigente no anula nada', async () => {
+    await corregir({ dias: '12' });
+    expect(tx.desprendibleNomina.update).not.toHaveBeenCalled();
+  });
+
 
   it('corrige los días y recalcula el devengado y lo pagado con la misma fórmula de la liquidación', async () => {
     const resultado = await corregir({ dias: '12' });

@@ -24,7 +24,9 @@ describe('Trabajadores y SST por rol, con los guardas reales (e2e)', () => {
   const usuariosCreados: string[] = [];
 
   async function limpiar() {
-    await prisma.usuario.deleteMany({ where: { email: { startsWith: 'e2e-sst-' } } });
+    // Otras pruebas toman "el primer usuario" para firmar su auditoría y, en una corrida en paralelo, pueden tomar uno de estos: la
+    // auditoría no se puede borrar, así que un usuario que ya la tiene se conserva y la próxima corrida lo reutiliza.
+    await prisma.usuario.deleteMany({ where: { email: { startsWith: 'e2e-sst-' }, registrosAuditoria: { none: {} } } });
     await prisma.trabajador.deleteMany({ where: { documento: { startsWith: 'E2E-SST-' } } });
   }
 
@@ -51,9 +53,8 @@ describe('Trabajadores y SST por rol, con los guardas reales (e2e)', () => {
     ];
     for (const [clave, rolClave, limitado] of casos) {
       const rol = await prisma.rolUsuario.findUniqueOrThrow({ where: { clave: rolClave } });
-      const usuario = await prisma.usuario.create({
-        data: { nombre: `Prueba ${clave}`, email: CORREO(clave), passwordHash: 'no-sirve-para-ingresar', rolId: rol.id, todosLosProyectos: !limitado },
-      });
+      const datos = { nombre: `Prueba ${clave}`, passwordHash: 'no-sirve-para-ingresar', rolId: rol.id, todosLosProyectos: !limitado };
+      const usuario = await prisma.usuario.upsert({ where: { email: CORREO(clave) }, create: { ...datos, email: CORREO(clave) }, update: datos });
       usuariosCreados.push(usuario.id);
       tokens[clave] = await jwt.signAsync({ sub: usuario.id });
     }

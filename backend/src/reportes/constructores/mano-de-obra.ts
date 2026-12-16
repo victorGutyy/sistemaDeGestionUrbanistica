@@ -30,7 +30,7 @@ export interface PagoManoDeObra {
 const CERO = () => new Prisma.Decimal(0);
 
 // Cómo se llama cada tipo de otro pago en los reportes.
-const NOMBRE_OTRO_PAGO: Record<string, string> = { PRIMA_SERVICIOS: 'Prima de servicios', BONIFICACION: 'Bonificación', OTRO_PAGO: 'Otro pago' };
+const NOMBRE_OTRO_PAGO: Record<string, string> = { PRIMA_SERVICIOS: 'Prima de servicios', BONIFICACION: 'Bonificación', OTRO_PAGO: 'Otro pago', LIQUIDACION_RETIRO: 'Liquidación por retiro' };
 const nombreOtroPago = (otro: { tipo: string; descripcion: string | null }) => {
   const nombre = NOMBRE_OTRO_PAGO[otro.tipo] ?? otro.tipo;
   return otro.descripcion ? `${nombre} (${otro.descripcion})` : nombre;
@@ -266,7 +266,7 @@ export function construirManoDeObra(pagos: PagoManoDeObra[]): SeccionReporte[] {
   );
   const totalOtros = conOtros.reduce((suma, p) => p.otrosPagos.reduce((s, o) => s.plus(o.valor), suma), CERO());
   const otrosPagos: SeccionReporte = {
-    titulo: 'Otros pagos (prima, bonificaciones)',
+    titulo: 'Otros pagos (prima, bonificaciones, liquidaciones por retiro)',
     nota: 'Valores digitados al liquidar; el sistema no los calcula. Ya están incluidos en el devengado de la obra.',
     columnas: [
       { clave: 'trabajador', encabezado: 'Trabajador', tipo: 'texto', peso: 2.3 },

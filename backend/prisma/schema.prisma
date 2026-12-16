@@ -165,6 +165,9 @@ enum TipoNovedad {
   PRIMA_SERVICIOS
   BONIFICACION
   OTRO_PAGO
+  // CC-14 (RF-PER-35): liquidación al retirarse el trabajador (cesantías, vacaciones, etc.), con el valor y la descripción que se digitan: el
+  // sistema NO calcula prestaciones. Suma como los demás otros pagos; solo un trabajador retirado la recibe, una vez.
+  LIQUIDACION_RETIRO
 }
 
 enum EstadoUsuario {
@@ -196,68 +199,72 @@ model RolUsuario {
 // Cuenta de acceso a la app. No hay registro público: las crea el gerente
 // desde la sección de Usuarios.
 model Usuario {
-  id                          String                   @id @default(uuid())
-  nombre                      String
-  email                       String                   @unique
-  passwordHash                String
-  rolId                       String
-  rol                         RolUsuario               @relation(fields: [rolId], references: [id])
-  estado                      EstadoUsuario            @default(ACTIVO)
+  id                           String                   @id @default(uuid())
+  nombre                       String
+  email                        String                   @unique
+  passwordHash                 String
+  rolId                        String
+  rol                          RolUsuario               @relation(fields: [rolId], references: [id])
+  estado                       EstadoUsuario            @default(ACTIVO)
   // Bloqueo temporal por intentos fallidos de ingreso.
-  intentosFallidos            Int                      @default(0)
-  bloqueadoHasta              DateTime?
-  ultimoIngreso               DateTime?
+  intentosFallidos             Int                      @default(0)
+  bloqueadoHasta               DateTime?
+  ultimoIngreso                DateTime?
   // Las sesiones (tokens) emitidas antes de esta fecha dejan de valer: se usa al restablecer la contraseña.
-  sesionesValidasDesde        DateTime?
+  sesionesValidasDesde         DateTime?
   // Alcance por proyecto: true = ve todos los proyectos. Si es false, solo ve
   // los de proyectosPermitidos (solo se permite en roles limitablePorProyecto).
-  todosLosProyectos           Boolean                  @default(true)
-  proyectosPermitidos         UsuarioProyecto[]
-  historialLotes              LoteHistorial[]
-  abonosRegistrados           Abono[]                  @relation("AbonosRegistrados")
-  abonosAnulados              Abono[]                  @relation("AbonosAnulados")
-  movimientosRegistrados      MovimientoFinanciero[]   @relation("MovimientosRegistrados")
-  movimientosAnulados         MovimientoFinanciero[]   @relation("MovimientosAnulados")
-  cierresCreados              CierreCaja[]             @relation("CierresCreados")
-  cierresCerrados             CierreCaja[]             @relation("CierresCerrados")
-  cierresResueltos            CierreCaja[]             @relation("CierresResueltos")
-  historialCierres            CierreCajaHistorial[]
-  registrosAuditoria          RegistroAuditoria[]
-  importaciones               Importacion[]
-  clientesAutorizados         Cliente[]                @relation("AutorizacionesRegistradas")
-  equiposDadosDeBaja          Equipo[]                 @relation("EquiposDadosDeBaja")
-  comisionesPagadas           Comision[]               @relation("ComisionesPagadas")
-  comisionesAnuladas          Comision[]               @relation("ComisionesAnuladas")
-  acuerdosPagoCreados         AcuerdoPago[]            @relation("AcuerdosPagoCreados")
-  acuerdosPagoFinalizados     AcuerdoPago[]            @relation("AcuerdosPagoFinalizados")
-  notificaciones              Notificacion[]
-  abonosVerificados           Abono[]                  @relation("AbonosVerificados")
-  recuperacionesPassword      RecuperacionPassword[]
-  separacionesRegistradas     Separacion[]
-  documentosSubidos           DocumentoVenta[]
-  desistimientosRegistrados   Desistimiento[]
-  trabajadoresAutorizados     Trabajador[]             @relation("AutorizacionesSaludRegistradas")
-  parametrosLegalesValidados  ParametroLegal[]         @relation("ParametrosLegalesValidados")
-  afiliacionesRegistradas     AfiliacionTrabajador[]   @relation("AfiliacionesRegistradas")
-  documentosTrabajadorSubidos DocumentoTrabajador[]    @relation("DocumentosTrabajadorSubidos")
-  docsTrabajadorAnulados      DocumentoTrabajador[]    @relation("DocumentosTrabajadorAnulados")
-  entregasEppRegistradas      EntregaEpp[]             @relation("EntregasEppRegistradas")
-  entregasEppAnuladas         EntregaEpp[]             @relation("EntregasEppAnuladas")
-  actividadesPlanCreadas      ActividadPlan[]          @relation("ActividadesPlanCreadas")
-  capacitacionesCreadas       Capacitacion[]           @relation("CapacitacionesCreadas")
-  asistenciasRegistradas      AsistenciaCapacitacion[] @relation("AsistenciasRegistradas")
-  asistenciasAnuladas         AsistenciaCapacitacion[] @relation("AsistenciasAnuladas")
-  capExternasCreadas          CapacitacionExterna[]    @relation("CapExternasCreadas")
-  capExternasAnuladas         CapacitacionExterna[]    @relation("CapExternasAnuladas")
-  documentosSstSubidos        DocumentoSst[]           @relation("DocumentosSstSubidos")
-  ausentismosRegistrados      Ausentismo[]             @relation("AusentismosRegistrados")
-  ausentismosAnulados         Ausentismo[]             @relation("AusentismosAnulados")
-  ausentismosCorregidos       Ausentismo[]             @relation("AusentismosCorregidos")
-  recobrosActualizados        RecobroAusentismo[]      @relation("RecobrosActualizados")
-  ventasRegistradas           Venta[]                  @relation("VentasRegistradas")
-  ventasResueltas             Venta[]                  @relation("VentasResueltas")
-  createdAt                   DateTime                 @default(now())
-  updatedAt                   DateTime                 @updatedAt
+  todosLosProyectos            Boolean                  @default(true)
+  proyectosPermitidos          UsuarioProyecto[]
+  historialLotes               LoteHistorial[]
+  abonosRegistrados            Abono[]                  @relation("AbonosRegistrados")
+  abonosAnulados               Abono[]                  @relation("AbonosAnulados")
+  movimientosRegistrados       MovimientoFinanciero[]   @relation("MovimientosRegistrados")
+  movimientosAnulados          MovimientoFinanciero[]   @relation("MovimientosAnulados")
+  cierresCreados               CierreCaja[]             @relation("CierresCreados")
+  cierresCerrados              CierreCaja[]             @relation("CierresCerrados")
+  cierresResueltos             CierreCaja[]             @relation("CierresResueltos")
+  historialCierres             CierreCajaHistorial[]
+  registrosAuditoria           RegistroAuditoria[]
+  importaciones                Importacion[]
+  clientesAutorizados          Cliente[]                @relation("AutorizacionesRegistradas")
+  equiposDadosDeBaja           Equipo[]                 @relation("EquiposDadosDeBaja")
+  comisionesPagadas            Comision[]               @relation("ComisionesPagadas")
+  comisionesAnuladas           Comision[]               @relation("ComisionesAnuladas")
+  acuerdosPagoCreados          AcuerdoPago[]            @relation("AcuerdosPagoCreados")
+  acuerdosPagoFinalizados      AcuerdoPago[]            @relation("AcuerdosPagoFinalizados")
+  notificaciones               Notificacion[]
+  abonosVerificados            Abono[]                  @relation("AbonosVerificados")
+  recuperacionesPassword       RecuperacionPassword[]
+  separacionesRegistradas      Separacion[]
+  documentosSubidos            DocumentoVenta[]
+  desistimientosRegistrados    Desistimiento[]
+  trabajadoresAutorizados      Trabajador[]             @relation("AutorizacionesSaludRegistradas")
+  parametrosLegalesValidados   ParametroLegal[]         @relation("ParametrosLegalesValidados")
+  afiliacionesRegistradas      AfiliacionTrabajador[]   @relation("AfiliacionesRegistradas")
+  documentosTrabajadorSubidos  DocumentoTrabajador[]    @relation("DocumentosTrabajadorSubidos")
+  docsTrabajadorAnulados       DocumentoTrabajador[]    @relation("DocumentosTrabajadorAnulados")
+  entregasEppRegistradas       EntregaEpp[]             @relation("EntregasEppRegistradas")
+  entregasEppAnuladas          EntregaEpp[]             @relation("EntregasEppAnuladas")
+  actividadesPlanCreadas       ActividadPlan[]          @relation("ActividadesPlanCreadas")
+  capacitacionesCreadas        Capacitacion[]           @relation("CapacitacionesCreadas")
+  asistenciasRegistradas       AsistenciaCapacitacion[] @relation("AsistenciasRegistradas")
+  asistenciasAnuladas          AsistenciaCapacitacion[] @relation("AsistenciasAnuladas")
+  capExternasCreadas           CapacitacionExterna[]    @relation("CapExternasCreadas")
+  capExternasAnuladas          CapacitacionExterna[]    @relation("CapExternasAnuladas")
+  desprendiblesEmitidos        DesprendibleNomina[]     @relation("DesprendiblesEmitidos")
+  desprendiblesAnulados        DesprendibleNomina[]     @relation("DesprendiblesAnulados")
+  soportesDesprendibleSubidos  SoporteDesprendible[]    @relation("SoportesDesprendibleSubidos")
+  soportesDesprendibleAnulados SoporteDesprendible[]    @relation("SoportesDesprendibleAnulados")
+  documentosSstSubidos         DocumentoSst[]           @relation("DocumentosSstSubidos")
+  ausentismosRegistrados       Ausentismo[]             @relation("AusentismosRegistrados")
+  ausentismosAnulados          Ausentismo[]             @relation("AusentismosAnulados")
+  ausentismosCorregidos        Ausentismo[]             @relation("AusentismosCorregidos")
+  recobrosActualizados         RecobroAusentismo[]      @relation("RecobrosActualizados")
+  ventasRegistradas            Venta[]                  @relation("VentasRegistradas")
+  ventasResueltas              Venta[]                  @relation("VentasResueltas")
+  createdAt                    DateTime                 @default(now())
+  updatedAt                    DateTime                 @updatedAt
 
   @@index([rolId])
 }
@@ -1460,35 +1467,89 @@ model RecobroAusentismo {
 // extra), que es el costo que se carga a la obra; `salarioBase` guarda lo devengado por los días y `valorPagado` el neto
 // después de descuentos y anticipos. Todos los campos nuevos son opcionales: los pagos anteriores no los tienen.
 model PagoNomina {
-  id              String          @id @default(uuid())
+  id              String               @id @default(uuid())
   trabajadorId    String
-  trabajador      Trabajador      @relation(fields: [trabajadorId], references: [id])
+  trabajador      Trabajador           @relation(fields: [trabajadorId], references: [id])
   proyectoId      String?
-  proyecto        Proyecto?       @relation(fields: [proyectoId], references: [id])
+  proyecto        Proyecto?            @relation(fields: [proyectoId], references: [id])
   periodoInicio   DateTime
   periodoFin      DateTime
-  salarioBase     Decimal         @db.Decimal(14, 2)
-  dias            Decimal?        @db.Decimal(4, 1)
-  valorDia        Decimal?        @db.Decimal(14, 2)
-  horasExtra      Decimal?        @db.Decimal(5, 1)
-  valorHoraExtra  Decimal?        @db.Decimal(14, 2)
-  valorHorasExtra Decimal?        @db.Decimal(14, 2)
+  salarioBase     Decimal              @db.Decimal(14, 2)
+  dias            Decimal?             @db.Decimal(4, 1)
+  valorDia        Decimal?             @db.Decimal(14, 2)
+  horasExtra      Decimal?             @db.Decimal(5, 1)
+  valorHoraExtra  Decimal?             @db.Decimal(14, 2)
+  valorHorasExtra Decimal?             @db.Decimal(14, 2)
   // CC-10: suma de los otros pagos (prima, bonificación...) digitados; ya está incluida en valorDevengado. Null en pagos anteriores.
-  valorOtrosPagos Decimal?        @db.Decimal(14, 2)
-  valorDevengado  Decimal?        @db.Decimal(14, 2)
+  valorOtrosPagos Decimal?             @db.Decimal(14, 2)
+  valorDevengado  Decimal?             @db.Decimal(14, 2)
   observaciones   String?
-  valorPagado     Decimal         @db.Decimal(14, 2)
+  valorPagado     Decimal              @db.Decimal(14, 2)
   fechaPago       DateTime
   // Con qué se pagó y de qué cuenta salió el dinero: el cierre de caja necesita saber cuánto salió en efectivo.
   medioPago       MedioPago
   cuentaId        String?
-  cuenta          CuentaBancaria? @relation(fields: [cuentaId], references: [id])
+  cuenta          CuentaBancaria?      @relation(fields: [cuentaId], references: [id])
   novedades       NovedadNomina[]
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  // CC-14: el desprendible de pago que se imprime para que el trabajador lo firme (el vigente y los reemplazados).
+  desprendibles   DesprendibleNomina[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   @@index([proyectoId, periodoInicio])
   @@index([trabajadorId, periodoInicio])
+}
+
+// CC-14 (RF-PER-08 y RF-PER-33): desprendible de pago de nómina, uno por pago (trabajador, obra y quincena). Es una fotografía
+// (`contenido`) de lo que se imprimió el día que se emitió, igual que el recibo de caja: el PDF siempre sale de ella. Lleva su
+// propio consecutivo (serie DESPRENDIBLE_NOMINA), asignado al emitirlo por primera vez y nunca reutilizado.
+//
+// Un pago tiene a lo sumo un desprendible vigente (anuladoEn nulo). Si el pago se corrige, el desprendible vigente se anula con
+// motivo (queda como historia) y al imprimir de nuevo se emite uno nuevo con otro número. La base impide borrarlos y editar
+// cualquier cosa distinta de la anulación.
+model DesprendibleNomina {
+  id              String                @id @default(uuid())
+  serie           String
+  numero          Int
+  numeroTexto     String                @unique
+  pagoId          String
+  pago            PagoNomina            @relation(fields: [pagoId], references: [id])
+  contenido       Json
+  emitidoPorId    String
+  emitidoPor      Usuario               @relation("DesprendiblesEmitidos", fields: [emitidoPorId], references: [id])
+  anuladoEn       DateTime?
+  anuladoPorId    String?
+  anuladoPor      Usuario?              @relation("DesprendiblesAnulados", fields: [anuladoPorId], references: [id], onDelete: Restrict)
+  motivoAnulacion String?
+  soportes        SoporteDesprendible[]
+  createdAt       DateTime              @default(now())
+
+  @@unique([serie, numero])
+  @@index([pagoId])
+}
+
+// CC-14 (RF-PER-34): el desprendible firmado por el trabajador (PDF o foto), prueba de que recibió el pago. Un desprendible tiene a
+// lo sumo un soporte vigente (anuladoEn nulo); uno equivocado no se borra: se anula con motivo y se adjunta el correcto. La base
+// impide borrarlos y editar cualquier cosa distinta de la anulación, y adjuntar a un desprendible ya reemplazado.
+model SoporteDesprendible {
+  id              String             @id @default(uuid())
+  desprendibleId  String
+  desprendible    DesprendibleNomina @relation(fields: [desprendibleId], references: [id])
+  // Día en que el trabajador firmó (sin hora).
+  fechaFirma      DateTime
+  nombreOriginal  String
+  ruta            String
+  tipoMime        String
+  tamano          Int
+  subidoPorId     String
+  subidoPor       Usuario            @relation("SoportesDesprendibleSubidos", fields: [subidoPorId], references: [id])
+  anuladoEn       DateTime?
+  anuladoPorId    String?
+  anuladoPor      Usuario?           @relation("SoportesDesprendibleAnulados", fields: [anuladoPorId], references: [id], onDelete: Restrict)
+  motivoAnulacion String?
+  createdAt       DateTime           @default(now())
+
+  @@index([desprendibleId])
 }
 
 // Horas extra, descuento o incapacidad aplicada a un pago de nómina.
@@ -1510,20 +1571,22 @@ model NovedadNomina {
 // reforzado con un CHECK en la migración): la instalación pertenece a una
 // única empresa. Nada de esto debe estar escrito en el código.
 model ConfiguracionEmpresa {
-  id               Int     @id @default(1)
-  razonSocial      String
-  nombreComercial  String
-  nit              String
-  direccion        String?
-  telefonos        String?
-  correo           String?
+  id                     Int     @id @default(1)
+  razonSocial            String
+  nombreComercial        String
+  nit                    String
+  direccion              String?
+  telefonos              String?
+  correo                 String?
   // Ruta relativa en StorageService; null = se muestra el logo genérico.
-  logoRuta         String?
-  colorPrimario    String  @default("#2563eb")
-  textoLegalRecibo String?
+  logoRuta               String?
+  colorPrimario          String  @default("#2563eb")
+  textoLegalRecibo       String?
+  // CC-14: texto de recibido a conformidad que lleva el desprendible de pago de nómina (null = una frase neutra por defecto).
+  textoLegalDesprendible String?
   // Nombre de la plataforma (el producto), distinto del nombre comercial de
   // la empresa cliente. Es el único lugar donde vive ese texto.
-  nombreProducto   String  @default("Urbanix")
+  nombreProducto         String  @default("Urbanix")
 
   // Parámetros de negocio (RF-CFG-03 a RF-CFG-05). Los porcentajes y tasas
   // se guardan como porcentaje (30 = 30 %).

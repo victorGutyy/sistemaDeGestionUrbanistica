@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CorregirPagoForm } from '../components/nomina/CorregirPagoForm'
+import { SoporteDesprendible } from '../components/nomina/SoporteDesprendible'
 import { Aviso, Seccion } from '../components/formulario'
 import { useAuth } from '../contexts/AuthContext'
-import { listarCuentasActivas, listarMediosPago, listarPagosNomina, type CuentaBancaria, type MedioPagoConfig, type PagoNomina } from '../lib/api'
+import { imprimirDesprendibles, listarCuentasActivas, listarMediosPago, listarPagosNomina, type CuentaBancaria, type MedioPagoConfig, type PagoNomina } from '../lib/api'
 import { formatearCOP, formatearFecha } from '../lib/formato'
 import { diasDelPeriodo } from '../lib/liquidacion'
 import { PERMISOS } from '../lib/permisos'
@@ -16,6 +17,7 @@ const ETIQUETA_NOVEDAD: Record<string, string> = {
   PRIMA_SERVICIOS: 'Prima de servicios',
   BONIFICACION: 'Bonificación',
   OTRO_PAGO: 'Otro pago',
+  LIQUIDACION_RETIRO: 'Liquidación por retiro',
 }
 
 // "2031-05-01" -> "01/05/2031" sin pasar por Date: una fecha sola se leería como UTC y saldría un día antes.
@@ -34,7 +36,10 @@ export function LiquidacionDetallePage() {
   const [corrigiendo, setCorrigiendo] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [avisos, setAvisos] = useState<string[]>([])
+  const [imprimiendo, setImprimiendo] = useState(false)
   const puedeCorregir = tiene(PERMISOS.NOMINA_GESTIONAR)
+  // Imprimir emite el desprendible (le asigna número): lo hace quien liquida la nómina.
+  const puedeImprimir = tiene(PERMISOS.NOMINA_GESTIONAR)
 
   const cargar = useCallback(() => {
     if (!proyectoId || !inicio || !fin) return
@@ -59,6 +64,20 @@ export function LiquidacionDetallePage() {
       })
       .catch(() => undefined)
   }, [])
+
+  // CC-14: imprime el desprendible de un pago o, sin argumento, el de todos los trabajadores de la liquidación.
+  async function imprimir(pagoIds: string[]) {
+    setImprimiendo(true)
+    setError(null)
+    try {
+      await imprimirDesprendibles(pagoIds)
+      cargar()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo imprimir el desprendible')
+    } finally {
+      setImprimiendo(false)
+    }
+  }
 
   const obra = pagos[0]?.proyecto?.nombre ?? 'la obra'
   const devengado = pagos.reduce((suma, p) => suma + Number(p.valorDevengado ?? p.valorPagado), 0)
@@ -97,11 +116,23 @@ export function LiquidacionDetallePage() {
         titulo="Pagos de esta liquidación"
         descripcion={`${pagos.length} trabajador(es) · Devengado (costo de la obra): ${formatearCOP(devengado)} · Pagado: ${formatearCOP(pagado)}`}
         acciones={
-          puedeCorregir ? (
-            <Link to={`/nomina/liquidar?${paramsLiquidar}`} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              Agregar un trabajador que faltó
-            </Link>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            {puedeImprimir && pagos.length > 0 && (
+              <button
+                type="button"
+                disabled={imprimiendo}
+                onClick={() => void imprimir(pagos.map((p) => p.id))}
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {imprimiendo ? 'Preparando...' : 'Imprimir todos los desprendibles'}
+              </button>
+            )}
+            {puedeCorregir && (
+              <Link to={`/nomina/liquidar?${paramsLiquidar}`} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Agregar un trabajador que faltó
+              </Link>
+            )}
+          </div>
         }
       >
         {!cargando && pagos.length === 0 && !error && <p className="text-sm text-slate-400">No hay pagos en esta liquidación.</p>}
@@ -117,19 +148,34 @@ export function LiquidacionDetallePage() {
                     {pago.trabajador.cargo} · {pago.trabajador.documento}
                   </p>
                 </div>
-                {puedeCorregir && corrigiendo !== pago.id && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCorrigiendo(pago.id)
-                      setAviso(null)
-                      setAvisos([])
-                    }}
-                    className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Corregir
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {pago.desprendibles?.[0] && <span className="text-xs text-slate-500">Desprendible {pago.desprendibles[0].numeroTexto}</span>}
+                  {puedeImprimir && (
+                    <button
+                      type="button"
+                      disabled={imprimiendo}
+                      onClick={() => void imprimir([pago.id])}
+                      className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      {pago.desprendibles?.[0] ? 'Reimprimir desprendible' : 'Imprimir desprendible'}
+                    </button>
+                  )}
+                  {puedeCorregir && corrigiendo !== pago.id && (
+                    <button
+                      type="button"
+                      disabled={Boolean(pago.desprendibles?.[0]?.soportes[0])}
+                      title={pago.desprendibles?.[0]?.soportes[0] ? 'El desprendible ya está firmado: anula su soporte para poder corregir el pago' : undefined}
+                      onClick={() => {
+                        setCorrigiendo(pago.id)
+                        setAviso(null)
+                        setAvisos([])
+                      }}
+                      className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Corregir
+                    </button>
+                  )}
+                </div>
               </div>
 
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
@@ -154,7 +200,7 @@ export function LiquidacionDetallePage() {
                 <div>
                   <dt className="text-xs text-slate-500">Novedades</dt>
                   <dd className="text-slate-900">
-                    {pago.novedades.length === 0 ? '—' : pago.novedades.map((n) => `${ETIQUETA_NOVEDAD[n.tipo] ?? n.tipo}: ${formatearCOP(n.valor)}${n.descripcion && ['PRIMA_SERVICIOS', 'BONIFICACION', 'OTRO_PAGO'].includes(n.tipo) ? ` (${n.descripcion})` : ''}`).join(' · ')}
+                    {pago.novedades.length === 0 ? '—' : pago.novedades.map((n) => `${ETIQUETA_NOVEDAD[n.tipo] ?? n.tipo}: ${formatearCOP(n.valor)}${n.descripcion && ['PRIMA_SERVICIOS', 'BONIFICACION', 'OTRO_PAGO', 'LIQUIDACION_RETIRO'].includes(n.tipo) ? ` (${n.descripcion})` : ''}`).join(' · ')}
                   </dd>
                 </div>
                 <div>
@@ -172,6 +218,18 @@ export function LiquidacionDetallePage() {
                   </div>
                 )}
               </dl>
+
+              {pago.desprendibles?.[0] ? (
+                <SoporteDesprendible
+                  desprendibleId={pago.desprendibles[0].id}
+                  soporte={pago.desprendibles[0].soportes[0]}
+                  puedeGestionar={puedeImprimir}
+                  onCambio={cargar}
+                  onError={setError}
+                />
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">Desprendible sin imprimir.</p>
+              )}
 
               {corrigiendo === pago.id && (
                 <CorregirPagoForm
