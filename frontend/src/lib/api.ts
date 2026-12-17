@@ -744,6 +744,26 @@ export function ajustarPlanDePagos(ventaId: string, payload: AjustarPlanPayload)
   return solicitar<RespuestaAjustarPlan>(`/ventas/${ventaId}/ajustar-plan`, { method: 'POST', body: JSON.stringify(payload) })
 }
 
+// Cambiar el valor total de una venta ya registrada (CC-15). Sin valoresCuotas, la diferencia se reparte en partes iguales entre las
+// cuotas que faltan y no tienen pagos; con valoresCuotas, las cuotas deben sumar el nuevo valor de la venta.
+export interface CambiarValorPayload {
+  motivo: string
+  nuevoValorTotal: string
+  valoresCuotas?: { numero: number; valor: string }[]
+  soloVistaPrevia?: boolean
+}
+
+export interface RespuestaCambiarValor {
+  guardado: boolean
+  valorAntes: string
+  valorDespues: string
+  cambios: { cuotaId: string; numero: number; valorAntes: string; valorDespues: string }[]
+}
+
+export function cambiarValorDeVenta(ventaId: string, payload: CambiarValorPayload) {
+  return solicitar<RespuestaCambiarValor>(`/ventas/${ventaId}/cambiar-valor`, { method: 'POST', body: JSON.stringify(payload) })
+}
+
 export function crearVenta(payload: CrearVentaPayload) {
   return solicitar<Venta>('/ventas', {
     method: 'POST',

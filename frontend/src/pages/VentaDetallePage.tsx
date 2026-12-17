@@ -5,6 +5,7 @@ import { CuentaYReferencia } from '../components/CuentaYReferencia'
 import { EtiquetaVerificacion } from '../components/EtiquetaVerificacion'
 import { HistorialAvisos } from '../components/HistorialAvisos'
 import { TarjetaAcuerdoPago } from '../components/TarjetaAcuerdoPago'
+import { TarjetaCambiarValor } from '../components/TarjetaCambiarValor'
 import { TarjetaAjustarPlan } from '../components/TarjetaAjustarPlan'
 import { TarjetaComision } from '../components/TarjetaComision'
 import { useAuth } from '../contexts/AuthContext'
@@ -393,6 +394,14 @@ Motivo (queda registrado):`,
         acuerdos={venta.acuerdosPago ?? []}
         puedeGestionar={tiene(PERMISOS.ACUERDOS_GESTIONAR)}
         admiteAcuerdo={venta.estado === 'ACTIVA' && venta.formaPago === 'FINANCIADO'}
+        onCambio={() => setRecarga((n) => n + 1)}
+      />
+
+      <TarjetaCambiarValor
+        ventaId={venta.id}
+        valorTotal={venta.valorTotal}
+        cuotas={venta.cuotas}
+        puedeCambiar={tiene(PERMISOS.VENTAS_CAMBIAR_VALOR) && venta.estado === 'ACTIVA'}
         onCambio={() => setRecarga((n) => n + 1)}
       />
 

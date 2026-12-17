@@ -807,7 +807,7 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 
 - Liquidación por retiro (RF-PER-35): valor nuevo `LIQUIDACION_RETIRO` en `TipoNovedad` (migración aditiva `20261216211500_liquidacion_retiro`). Reglas puras en `nomina/retiro.ts`: solo la recibe un trabajador retirado, una sola vez por trabajador (aunque se reactive y se retire de nuevo), el período no puede empezar después de la fecha de retiro, y a un retirado solo se le liquida con ella (sin quincena común). Al corregir ese pago no se le puede quitar la liquidación ni repetirla. La pantalla "Liquidar retiro" está en la ficha del trabajador retirado (`/trabajadores/:id/liquidar-retiro`, `nomina.gestionar`) y se corrige después con la pantalla de Liquidaciones.
 
-**Estado.** Pasos 1 (RF-PER-33), 2 (RF-PER-34) y 3 (RF-PER-35) construidos y verificados en la demostración; sin commit ni despliegue.
+**Estado.** Pasos 1 (RF-PER-33), 2 (RF-PER-34) y 3 (RF-PER-35) y el total de días de la quincena: construidos, verificados, commiteados y DESPLEGADOS a producción el 16/12/2026.
 
 **No se incluye.** Calcular prestaciones o la liquidación final, paz y salvo y certificados laborales, enviar el desprendible por correo (parte de RF-PER-08 que queda fuera) o WhatsApp, y la firma electrónica dentro de la plataforma (solo se adjunta el documento ya firmado en papel).
 
@@ -820,3 +820,36 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 | Texto de recibido a conformidad que debe llevar el desprendible (concepto de la abogada); mientras no se defina sale una frase neutra | RF-PER-33 |
 | Si el desprendible debe enviarse también por correo al trabajador | RF-PER-08 |
 | Obra a la que se carga la liquidación por retiro (hoy la elige el usuario y sugiere la del último pago) y si el cliente prefiere un listado fijo de conceptos en lugar de renglones libres (hoy son libres) | RF-PER-35 |
+
+### CC-15 · 16 de diciembre de 2026 · Cambiar el valor de una venta ya registrada
+
+**Origen.** El valor de una venta se digita al registrarla (sale prellenado con el precio del lote y se puede cambiar). Pero el trato con el cliente cambia después —por ejemplo, el lote sube de precio con el avance de la obra, de $55.000.000 a $57.000.000 o a un valor menor— y hoy, una vez registrada la venta, ni el valor total ni el lote se pueden cambiar: CC-08 solo mueve fechas y reparte valores entre cuotas **con el total fijo**. Pedido por el desarrollador el 16/12/2026: que el gerente y el administrador puedan hacerlo.
+
+**Requerimientos nuevos.**
+
+| ID | Requerimiento | Prioridad | Etapa |
+|---|---|---|---|
+| RF-VEN-18 | **Cambiar el valor total de una venta ya registrada** (activa, de contado o financiada), subiéndolo o bajándolo: pesos enteros mayores a cero y **mayores a lo ya pagado**; la diferencia se reparte por defecto en partes iguales entre las cuotas que faltan y no tienen ningún pago (la cuota inicial pendiente cuenta como una más; el sobrante de la división va a la última; si todas las que faltan tienen pagos parciales, va a la última de ellas), y se puede repartir a mano con la condición de que las cuotas sumen el nuevo valor. Una cuota pagada no cambia y una con pagos no queda por debajo de lo pagado. Con vista previa, motivo obligatorio (mínimo 10 caracteres) y auditoría del valor y de las cuotas anteriores y nuevas. Lo hacen el gerente y el administrador (permiso nuevo `ventas.cambiar_valor`) | Debe | 2 |
+| RF-VEN-19 | El cambio de valor **no toca** el precio del lote en su ficha (es el precio de lista y sigue editándose aparte mientras el lote está disponible o separado), **ni los recibos ya emitidos** (son una fotografía de su momento); el saldo, la cartera, la mora, el estado de cuenta y los reportes se recalculan con las cuotas nuevas, y a las cuotas que cambian se les libera el recordatorio para que el cliente reciba el del nuevo valor. No aplica a ventas desistidas ni pendientes de aprobación por excepción (primero se aprueban) | Debe | 2 |
+
+**Reglas de negocio.**
+- Reglas puras en `ventas/cambiar-valor-venta.ts` (`validarNuevoValorTotal`, `repartirDiferencia`); el reparto a mano reutiliza `calcularCambiosDeValor` de CC-08, que ganó un parámetro opcional de total esperado (sin él, su comportamiento no cambia).
+- `POST /ventas/:id/cambiar-valor` (`ventas.cambiar_valor`; `CambiarValorVentaService`, con bloqueo de la venta, `soloVistaPrevia` y auditoría `VENTA_CAMBIAR_VALOR`). Actualiza `Venta.valorTotal` y, si cambia la cuota 0, `Venta.cuotaInicial` (en una venta de contado es el valor total).
+- Antes de repartir se exige que las cuotas sumen el valor de la venta; si no cuadran (dato anterior inconsistente) se rechaza con 409.
+- Las comisiones son de valor fijo y no se mueven. La venta financiada con un acuerdo de pago vigente (CC-07) se puede cambiar igual.
+- Permiso nuevo: `ventas.cambiar_valor` (ahora 47). Gerente y administrador lo tienen; para quitárselo al administrador basta una línea en `permisos.ts` y un despliegue. El rol Soporte técnico no lo recibe (lista explícita). Rutas: 403 para Consulta y contratista, 401 sin sesión.
+- Pantalla: `components/TarjetaCambiarValor.tsx` en el detalle de la venta (nuevo valor, motivo, vista previa, "Repartir a mano").
+- Sin migración.
+
+**Estado.** Construido y verificado en la demostración (ventas con y sin abonos, reparto automático y a mano, 375 px, 403/401); sin commit ni despliegue.
+
+**No se incluye.** Cambiar el valor de una venta desistida, cambiar el precio de un lote ya vendido o escriturado en su ficha, ni un historial visible del valor en el detalle de la venta (queda en auditoría). Si el cliente quiere que bajar el valor lo apruebe solo el gerente, se separa en un segundo permiso.
+
+**Presupuesto.** Se toma como dentro del presupuesto (aprobado por el desarrollador el 16/12/2026); a confirmar con el cliente.
+
+**Puntos por confirmar derivados de este cambio:**
+
+| Punto | Requerimientos afectados |
+|---|---|
+| Si bajar el valor de una venta debe aprobarlo solo el gerente (hoy lo hacen ambos roles, con motivo y auditoría) | RF-VEN-18 |
+| Si el cliente debe recibir un documento o aviso cuando cambia el valor de su venta (hoy no se envía nada; los recibos y el contrato firmado no se reemplazan) | RF-VEN-19 |

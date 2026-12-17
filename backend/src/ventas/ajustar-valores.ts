@@ -41,7 +41,9 @@ export function estadoSegunPagado(valor: Prisma.Decimal, pagado: Prisma.Decimal)
 const sumar = (valores: Prisma.Decimal[]) => valores.reduce((total, v) => total.plus(v), CERO);
 const nombre = (numero: number) => (numero === 0 ? 'la cuota inicial' : `la cuota ${numero}`);
 
-export function calcularCambiosDeValor(cuotas: CuotaConValor[], pedidos: { numero: number; valor: Prisma.Decimal }[]): CambioDeValor[] {
+// `totalEsperado`: el total que deben sumar todas las cuotas al terminar. Sin él, el total no cambia (CC-08); con él se cambia el valor de la
+// venta (CC-15) y las cuotas deben sumar el nuevo total.
+export function calcularCambiosDeValor(cuotas: CuotaConValor[], pedidos: { numero: number; valor: Prisma.Decimal }[], totalEsperado?: Prisma.Decimal): CambioDeValor[] {
   if (pedidos.length === 0) throw new ValoresInvalidos('Indica el nuevo valor de las cuotas que se cambian');
 
   const nuevos = new Map<number, Prisma.Decimal>();
@@ -59,13 +61,14 @@ export function calcularCambiosDeValor(cuotas: CuotaConValor[], pedidos: { numer
     nuevos.set(numero, valor);
   }
 
-  // El total del plan tiene que seguir igual: lo que se baja en una cuota se sube en otra.
+  // El total del plan tiene que seguir igual (o sumar el nuevo valor de la venta): lo que se baja en una cuota se sube en otra.
   const totalAntes = sumar(cuotas.map((c) => c.valor));
+  const totalDeseado = totalEsperado ?? totalAntes;
   const totalDespues = sumar(cuotas.map((c) => nuevos.get(c.numero) ?? c.valor));
-  if (!totalAntes.equals(totalDespues)) {
-    const diferencia = totalDespues.minus(totalAntes);
+  if (!totalDeseado.equals(totalDespues)) {
+    const diferencia = totalDespues.minus(totalDeseado);
     throw new ValoresInvalidos(
-      `Las cuotas deben seguir sumando ${formatearCOP(totalAntes)} y sumarían ${formatearCOP(totalDespues)}: ${diferencia.isNegative() ? 'faltan' : 'sobran'} ${formatearCOP(diferencia.abs())} por distribuir`,
+      `Las cuotas deben ${totalEsperado ? 'sumar el nuevo valor de la venta,' : 'seguir sumando'} ${formatearCOP(totalDeseado)} y sumarían ${formatearCOP(totalDespues)}: ${diferencia.isNegative() ? 'faltan' : 'sobran'} ${formatearCOP(diferencia.abs())} por distribuir`,
     );
   }
 
