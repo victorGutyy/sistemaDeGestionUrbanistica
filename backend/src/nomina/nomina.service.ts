@@ -1,3 +1,4 @@
+import { calcularDiasQuincena, pagosDeLaQuincena } from './dias-quincena.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { validarCuentaDestino } from '../abonos/validar-pago.js';
 import { registrarAuditoria } from '../auditoria/auditoria.js';
@@ -217,12 +218,12 @@ export class NominaService {
     }
   }
 
-  listarPagos(filtros: { trabajadorId?: string; proyectoId?: string; periodoInicio?: string; periodoFin?: string } = {}) {
+  async listarPagos(filtros: { trabajadorId?: string; proyectoId?: string; periodoInicio?: string; periodoFin?: string } = {}) {
     const formato = /^\d{4}-\d{2}-\d{2}$/;
     for (const [campo, valor] of [['periodoInicio', filtros.periodoInicio], ['periodoFin', filtros.periodoFin]] as const) {
       if (valor !== undefined && !formato.test(valor)) throw new BadRequestException(`${campo} debe tener el formato YYYY-MM-DD`);
     }
-    return this.prisma.pagoNomina.findMany({
+    const pagos = await this.prisma.pagoNomina.findMany({
       where: {
         trabajadorId: filtros.trabajadorId,
         proyectoId: filtros.proyectoId,
@@ -236,10 +237,40 @@ export class NominaService {
         // CC-14: el desprendible vigente del pago (si ya se imprimió), para mostrar su número.
         desprendibles: {
           where: { anuladoEn: null },
-          select: { id: true, numeroTexto: true, soportes: { where: { anuladoEn: null }, select: { id: true, fechaFirma: true, nombreOriginal: true, tipoMime: true } } },
+          select: { id: true, numeroTexto: true, contenido: true, soportes: { where: { anuladoEn: null }, select: { id: true, fechaFirma: true, nombreOriginal: true, tipoMime: true } } },
         },
       },
       orderBy: { fechaPago: 'desc' },
+    });
+
+    // CC-14 (RF-PER-33): el total de días del trabajador en la quincena de cada pago, en todas las obras, para avisar en pantalla si el
+    // desprendible va a mostrar (o ya mostró) un total distinto al de este pago solo.
+    const conDias = pagos.filter((pago) => pago.dias !== null && pago.dias.greaterThan(0));
+    const cruzados =
+      conDias.length === 0
+        ? []
+        : await this.prisma.pagoNomina.findMany({
+            where: {
+              trabajadorId: { in: [...new Set(conDias.map((pago) => pago.trabajadorId))] },
+              dias: { not: null },
+              periodoInicio: { lte: new Date(Math.max(...conDias.map((pago) => pago.periodoFin.getTime()))) },
+              periodoFin: { gte: new Date(Math.min(...conDias.map((pago) => pago.periodoInicio.getTime()))) },
+            },
+            select: { trabajadorId: true, periodoInicio: true, periodoFin: true, dias: true, proyecto: { select: { nombre: true } } },
+          });
+
+    return pagos.map(({ desprendibles, ...pago }) => {
+      const quincena = pago.dias !== null && pago.dias.greaterThan(0) ? calcularDiasQuincena(pagosDeLaQuincena(pago, cruzados)) : null;
+      const propia = pago.proyecto?.nombre;
+      return {
+        ...pago,
+        quincena: quincena && { totalDias: quincena.total, otrasObras: quincena.obras.filter((o) => o.obra !== propia) },
+        desprendibles: desprendibles.map(({ contenido, ...desprendible }) => ({
+          ...desprendible,
+          // Los días de la quincena que quedaron impresos (null en los desprendibles de antes de este dato).
+          diasImpresos: (contenido as { diasQuincena?: { total: string } } | null)?.diasQuincena?.total ?? null,
+        })),
+      };
     });
   }
 }

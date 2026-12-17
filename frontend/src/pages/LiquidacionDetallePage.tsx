@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CorregirPagoForm } from '../components/nomina/CorregirPagoForm'
+import { AvisoDiasQuincena } from '../components/nomina/AvisoDiasQuincena'
 import { SoporteDesprendible } from '../components/nomina/SoporteDesprendible'
 import { Aviso, Seccion } from '../components/formulario'
 import { useAuth } from '../contexts/AuthContext'
@@ -136,6 +137,11 @@ export function LiquidacionDetallePage() {
         }
       >
         {!cargando && pagos.length === 0 && !error && <p className="text-sm text-slate-400">No hay pagos en esta liquidación.</p>}
+        {puedeImprimir && pagos.length > 0 && (
+          <p className="mb-3 text-xs text-slate-500">
+            El desprendible muestra el total de días que el trabajador laboró en la quincena en todas las obras. Liquida todas las obras de la quincena antes de imprimir: lo que se imprime no cambia después.
+          </p>
+        )}
         <ul className="space-y-3">
           {pagos.map((pago) => (
             <li key={pago.id} className="rounded-lg border border-slate-200 p-3">
@@ -218,6 +224,8 @@ export function LiquidacionDetallePage() {
                   </div>
                 )}
               </dl>
+
+              <AvisoDiasQuincena pago={pago} />
 
               {pago.desprendibles?.[0] ? (
                 <SoporteDesprendible

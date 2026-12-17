@@ -78,6 +78,42 @@ describe('Desprendibles de pago de nómina contra Postgres real (CC-14, RF-PER-0
 
   const numeroDe = (texto: string) => Number(texto.replace('N-', ''));
 
+  // CC-14 (RF-PER-33): el total de días de la quincena en todas las obras.
+  it('el desprendible lleva el total de días de la quincena en todas las obras y la lista avisa si quedó desactualizado', async () => {
+    await enTransaccionRevertida(async (tx) => {
+      const e = await escenario(tx); // Ana: 10 días en la obra del escenario, del 1 al 15 de marzo de 2031
+      const otraObra = async (nombre: string, dias: string) => {
+        const obra = await tx.proyecto.create({ data: { nombre: `${nombre} ${randomUUID().slice(0, 8)}`, areaTotal: 1, tipo: 'REMODELACION' } });
+        const dto: LiquidarQuincenaDto = { proyectoId: obra.id, periodoInicio: '2031-03-01', periodoFin: '2031-03-15', fechaPago: '2031-03-15', medioPago: 'EFECTIVO', pagos: [{ trabajadorId: e.ana.id, dias }] };
+        await liquidarQuincenaEnTx(tx, prepararLiquidacion(dto, null), usuario);
+        return obra;
+      };
+      const obraB = await otraObra('Obra B', '5');
+
+      const servicio = new NominaService(tx as never, {} as never);
+      const antes = (await servicio.listarPagos({ trabajadorId: e.ana.id })).find((p) => p.id === e.pagoAna)!;
+      expect(antes.quincena?.totalDias).toBe('15');
+      expect(antes.quincena?.otrasObras).toEqual([{ obra: obraB.nombre, dias: '5' }]);
+
+      const [emitido] = await emitirDesprendiblesEnTx(tx, [e.pagoAna], EMPRESA, usuario);
+      const contenido = (await tx.desprendibleNomina.findUniqueOrThrow({ where: { id: emitido.id } })).contenido as unknown as ContenidoDesprendible;
+      expect(contenido.diasQuincena?.total).toBe('15');
+      expect(contenido.diasQuincena?.obras.map((o) => o.dias).sort()).toEqual(['10', '5']);
+
+      // Beto trabajó solo en una obra: su total es el de su pago.
+      const [emitidoBeto] = await emitirDesprendiblesEnTx(tx, [e.pagoBeto], EMPRESA, usuario);
+      const contenidoBeto = (await tx.desprendibleNomina.findUniqueOrThrow({ where: { id: emitidoBeto.id } })).contenido as unknown as ContenidoDesprendible;
+      expect(contenidoBeto.diasQuincena).toEqual({ total: '15', obras: [{ obra: e.obra.nombre, dias: '15' }] });
+
+      // Se liquida otra obra DESPUÉS de imprimir: lo impreso sigue diciendo 15 y la lista avisa que hoy el total es 17.
+      await otraObra('Obra C', '2');
+      const despues = (await servicio.listarPagos({ trabajadorId: e.ana.id })).find((p) => p.id === e.pagoAna)!;
+      expect(despues.quincena?.totalDias).toBe('17');
+      expect(despues.desprendibles[0].diasImpresos).toBe('15');
+      expect((despues.desprendibles[0] as Record<string, unknown>).contenido).toBeUndefined();
+    });
+  });
+
   // CC-14 (RF-PER-35): la liquidación por retiro, contra la base real.
   it('liquidación por retiro: solo a un retirado, una vez, con su desprendible y corregible', async () => {
     await enTransaccionRevertida(async (tx) => {

@@ -2337,10 +2337,14 @@ export interface PagoNomina {
   // Con qué se pagó y de qué cuenta salió el dinero.
   medioPago?: MedioPago
   cuentaId?: string | null
+  // CC-14 RF-PER-33: los días del trabajador en esa quincena sumando todas las obras, y en cuáles otras trabajó.
+  quincena?: { totalDias: string; otrasObras: { obra: string; dias: string }[] } | null
   // CC-14: el desprendible de pago vigente, si ya se imprimió.
   desprendibles?: {
     id: string
     numeroTexto: string
+    // CC-14 RF-PER-33: el total de días de la quincena que quedó impreso (null en los desprendibles de antes de este dato).
+    diasImpresos?: string | null
     // CC-14 RF-PER-34: el soporte firmado vigente (a lo sumo uno); vacío = por firmar.
     soportes: { id: string; fechaFirma: string; nombreOriginal: string; tipoMime: string }[]
   }[]

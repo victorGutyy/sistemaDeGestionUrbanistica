@@ -13,6 +13,11 @@ export interface OpcionesPdfDesprendibles {
 }
 
 export const CONCEPTOS_POR_MEDIA_HOJA = 7;
+
+// Cabe en media hoja si sus renglones (conceptos y líneas de días de la quincena) no pasan de lo que cabe: cada línea de días ocupa
+// casi lo mismo que un concepto.
+export const cabeEnMediaHoja = (contenido: ContenidoDesprendible) =>
+  contenido.conceptos.length + (contenido.diasQuincena ? (contenido.diasQuincena.obras.length > 1 ? 2 : 1) : 0) <= CONCEPTOS_POR_MEDIA_HOJA;
 const ALTO_MEDIA_HOJA = 421;
 const MARGEN = 40;
 const TEXTO_POR_DEFECTO = 'Declaro que recibí el pago descrito en este desprendible.';
@@ -114,8 +119,24 @@ function dibujarDesprendible(documento: Documento, contenido: ContenidoDesprendi
   documento.text(formatearCOP(contenido.totalDevengado), xDevengado, y, { width: anchoMonto, align: 'right', lineBreak: false });
   documento.text(contenido.totalDescuentos === '0' ? '—' : formatearCOP(contenido.totalDescuentos), xDescuentos, y, { width: anchoMonto, align: 'right', lineBreak: false });
 
+  // ---- Total de días de la quincena en todas las obras (RF-PER-33) ----
+  y += 15;
+  if (contenido.diasQuincena) {
+    const { total, obras } = contenido.diasQuincena;
+    documento.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a');
+    documento.text(`Total de días laborados en la quincena (todas las obras): ${total.replace('.', ',')}`, MARGEN + 4, y, { width: ancho - 8, lineBreak: false });
+    y += 11;
+    if (obras.length > 1) {
+      documento.font('Helvetica').fontSize(7.5).fillColor('#475569');
+      const desglose = obras.map((o) => `${o.obra}: ${o.dias.replace('.', ',')}`).join(' · ');
+      documento.text(ajustarAlAncho(documento, desglose, ancho - 8), MARGEN + 4, y, { width: ancho - 8, lineBreak: false });
+      y += 11;
+    }
+    y += 2;
+  }
+
   // ---- Neto pagado ----
-  y += 18;
+  y += 3;
   documento.roundedRect(MARGEN, y, ancho, 36, 6).fillAndStroke('#f8fafc', '#cbd5e1');
   documento.fillColor('#64748b').font('Helvetica').fontSize(7).text('NETO PAGADO', MARGEN + 10, y + 6, { lineBreak: false });
   documento.fillColor('#0f172a').font('Helvetica-Bold').fontSize(16).text(formatearCOP(contenido.valorPagado), MARGEN + 10, y + 15, { lineBreak: false });
@@ -157,7 +178,7 @@ export function generarPdfDesprendibles(contenidos: ContenidoDesprendible[], opc
     let hoja: 'vacia' | 'arriba' | 'llena' = 'vacia';
     for (const contenido of contenidos) {
       const logo = contenido.empresa.logoRuta ? opciones.logos?.get(contenido.empresa.logoRuta) : undefined;
-      if (contenido.conceptos.length > CONCEPTOS_POR_MEDIA_HOJA) {
+      if (!cabeEnMediaHoja(contenido)) {
         if (hoja !== 'vacia') documento.addPage();
         dibujarDesprendible(documento, contenido, 0, logo, false);
         hoja = 'llena';

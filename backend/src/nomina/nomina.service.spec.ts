@@ -207,9 +207,9 @@ describe('NominaService.listarPagos (CC-05)', () => {
     expect(consulta.include.proyecto).toEqual({ select: { id: true, nombre: true } });
   });
 
-  it('rechaza un período con formato inválido', () => {
+  it('rechaza un período con formato inválido', async () => {
     const prisma = crearPrismaFalso();
     const service = new NominaService(prisma as unknown as PrismaService, {} as unknown as ConfiguracionService);
-    expect(() => service.listarPagos({ periodoInicio: '01/10/2026' })).toThrow(/YYYY-MM-DD/);
+    await expect(service.listarPagos({ periodoInicio: '01/10/2026' })).rejects.toThrow(/YYYY-MM-DD/);
   });
 });

@@ -9,6 +9,7 @@ import { ConfiguracionService } from '../configuracion/configuracion.service.js'
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { calcularDiasQuincena, pagosDeLaQuincena } from './dias-quincena.js';
 import { construirContenidoDesprendible, type ContenidoDesprendible } from './desprendible-contenido.js';
 import { generarPdfDesprendibles } from './generar-pdf-desprendibles.js';
 
@@ -47,6 +48,14 @@ export async function emitirDesprendiblesEnTx(tx: Tx, ids: string[], empresa: Em
       resultado.set(pago.id, { id: existente.id, pagoId: pago.id, numeroTexto: existente.numeroTexto, nuevo: false });
       continue;
     }
+    // RF-PER-33: los días del trabajador en la quincena, en TODAS las obras (los pagos que se cruzan con el período de este).
+    const cruzados = pago.dias
+      ? await tx.pagoNomina.findMany({
+          where: { trabajadorId: pago.trabajadorId, dias: { not: null }, periodoInicio: { lte: pago.periodoFin }, periodoFin: { gte: pago.periodoInicio } },
+          select: { trabajadorId: true, periodoInicio: true, periodoFin: true, dias: true, proyecto: { select: { nombre: true } } },
+        })
+      : [];
+    const diasQuincena = calcularDiasQuincena(pagosDeLaQuincena(pago, cruzados));
     const numero = await siguienteConsecutivo(tx, SERIE_DESPRENDIBLE_NOMINA);
     const numeroTexto = formatearNumeroRecibo(PREFIJO_DESPRENDIBLE_NOMINA, numero);
     const contenido = construirContenidoDesprendible({
@@ -67,6 +76,7 @@ export async function emitirDesprendiblesEnTx(tx: Tx, ids: string[], empresa: Em
       valorHoraExtra: pago.valorHoraExtra,
       valorHorasExtra: pago.valorHorasExtra,
       novedades: pago.novedades.map((n) => ({ tipo: n.tipo, valor: n.valor, descripcion: n.descripcion })),
+      diasQuincena,
       valorPagado: pago.valorPagado,
       observaciones: pago.observaciones,
     });

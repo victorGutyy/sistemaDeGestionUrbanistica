@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import { construirContenidoDesprendible, type ContenidoDesprendible } from './desprendible-contenido.js';
-import { CONCEPTOS_POR_MEDIA_HOJA, generarPdfDesprendibles } from './generar-pdf-desprendibles.js';
+import { cabeEnMediaHoja, CONCEPTOS_POR_MEDIA_HOJA, generarPdfDesprendibles } from './generar-pdf-desprendibles.js';
 
 const D = (v: string) => new Prisma.Decimal(v);
 
-function contenido(numero: number, conceptosExtra = 0): ContenidoDesprendible {
+function contenido(numero: number, conceptosExtra = 0, diasQuincena?: ContenidoDesprendible['diasQuincena']): ContenidoDesprendible {
   const novedades = Array.from({ length: conceptosExtra }, (_, i) => ({ tipo: 'DESCUENTO' as const, valor: D('1000'), descripcion: `Descuento ${i + 1}` }));
   return construirContenidoDesprendible({
     numeroTexto: `N-${String(numero).padStart(6, '0')}`,
@@ -25,6 +25,7 @@ function contenido(numero: number, conceptosExtra = 0): ContenidoDesprendible {
     valorHoraExtra: null,
     valorHorasExtra: null,
     novedades,
+    diasQuincena,
     valorPagado: D('900000').minus(D('1000').mul(conceptosExtra)),
     observaciones: 'Quincena de prueba',
   });
@@ -54,5 +55,29 @@ describe('generarPdfDesprendibles (CC-14, RF-PER-08)', () => {
 
   it('sin desprendibles igual produce un PDF válido', async () => {
     expect((await generarPdfDesprendibles([])).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  // CC-14 (RF-PER-33): el total de días de la quincena en todas las obras.
+  describe('total de días de la quincena', () => {
+    const dosObras = { total: '15', obras: [{ obra: 'Obra A', dias: '7' }, { obra: 'Obra B', dias: '8' }] };
+
+    it('el contenido guarda el total solo si se calculó', () => {
+      expect(contenido(1).diasQuincena).toBeUndefined();
+      expect(contenido(1, 0, dosObras).diasQuincena).toEqual(dosObras);
+    });
+
+    it('con el total, un desprendible normal sigue ocupando media hoja (dos por hoja)', async () => {
+      const con = (n: number) => contenido(n, 1, dosObras);
+      expect(cabeEnMediaHoja(con(1))).toBe(true);
+      expect(contarHojas(await generarPdfDesprendibles([con(1), con(2)]))).toBe(1);
+    });
+
+    it('un desprendible justo en el límite de conceptos pasa a hoja entera si lleva las líneas de días', () => {
+      const alLimite = CONCEPTOS_POR_MEDIA_HOJA - 1; // 1 renglón de días + (límite - 1) descuentos = límite conceptos
+      expect(cabeEnMediaHoja(contenido(1, alLimite))).toBe(true);
+      expect(cabeEnMediaHoja(contenido(1, alLimite, { total: '15', obras: [{ obra: 'Obra A', dias: '15' }] }))).toBe(false);
+      expect(cabeEnMediaHoja(contenido(1, alLimite - 2, dosObras))).toBe(true);
+      expect(cabeEnMediaHoja(contenido(1, alLimite - 1, dosObras))).toBe(false);
+    });
   });
 });

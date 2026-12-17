@@ -5,6 +5,7 @@ import { valorEnLetras } from '../common/numero-a-letras.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TipoNovedad, type MedioPago } from '../generated/prisma/enums.js';
 import { esOtroPago } from './calculo-pago.js';
+import type { DiasQuincena } from './dias-quincena.js';
 
 // CC-14 (RF-PER-08 y RF-PER-33): "fotografía" de un desprendible de pago. Se guarda tal cual al emitirlo y el PDF siempre sale de
 // ella: si luego cambia el valor día del trabajador, la obra o la configuración de la empresa, el desprendible ya impreso no cambia.
@@ -31,6 +32,9 @@ export interface ContenidoDesprendible {
   medioPagoEtiqueta: string;
   // La cuenta de la empresa de la que salió el dinero (sin número), si el medio de pago usa cuenta.
   cuenta: { banco: string; alias: string } | null;
+  // Total de días laborados en la quincena en todas las obras. Falta en los desprendibles emitidos antes de este dato y en los pagos
+  // sin días; el PDF entonces no lleva la línea.
+  diasQuincena?: DiasQuincena;
   conceptos: ConceptoDesprendible[];
   totalDevengado: string;
   totalDescuentos: string;
@@ -69,6 +73,7 @@ export interface EntradaContenidoDesprendible {
   valorHoraExtra: Prisma.Decimal | null;
   valorHorasExtra: Prisma.Decimal | null;
   novedades: { tipo: TipoNovedad; valor: Prisma.Decimal; descripcion: string | null }[];
+  diasQuincena?: DiasQuincena | null;
   valorPagado: Prisma.Decimal;
   observaciones: string | null;
 }
@@ -132,6 +137,7 @@ export function construirContenidoDesprendible(entrada: EntradaContenidoDesprend
     fechaPago: formatearFechaISO(entrada.fechaPago),
     medioPagoEtiqueta: ETIQUETA_MEDIO_PAGO[entrada.medioPago],
     cuenta: entrada.cuenta,
+    ...(entrada.diasQuincena ? { diasQuincena: entrada.diasQuincena } : {}),
     conceptos,
     totalDevengado: totalDevengado.toString(),
     totalDescuentos: totalDescuentos.toString(),

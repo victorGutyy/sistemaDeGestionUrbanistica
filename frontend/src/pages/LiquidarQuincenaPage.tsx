@@ -364,6 +364,10 @@ export function LiquidarQuincenaPage() {
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-xs text-slate-500">
+            El desprendible muestra el total de días del trabajador en la quincena en todas las obras. Si algún trabajador también trabajó en otra obra, liquida esa obra primero (&laquo;Liquidar otra
+            obra&raquo;) y luego imprime: lo que se imprime no cambia después.
+          </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={CLASE_BOTON} onClick={() => setResultado(null)}>
               Liquidar otra obra
