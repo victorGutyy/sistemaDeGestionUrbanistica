@@ -841,7 +841,7 @@ Todos son de prioridad Debe, salvo que se indique otra cosa. Cada uno incluye c�
 - Pantalla: `components/TarjetaCambiarValor.tsx` en el detalle de la venta (nuevo valor, motivo, vista previa, "Repartir a mano").
 - Sin migración.
 
-**Estado.** Construido y verificado en la demostración (ventas con y sin abonos, reparto automático y a mano, 375 px, 403/401); sin commit ni despliegue.
+**Estado.** Construido, verificado en la demostración (ventas con y sin abonos, reparto automático y a mano, 375 px, 403/401), commiteado y DESPLEGADO a producción el 16/12/2026.
 
 **No se incluye.** Cambiar el valor de una venta desistida, cambiar el precio de un lote ya vendido o escriturado en su ficha, ni un historial visible del valor en el detalle de la venta (queda en auditoría). Si el cliente quiere que bajar el valor lo apruebe solo el gerente, se separa en un segundo permiso.
 
