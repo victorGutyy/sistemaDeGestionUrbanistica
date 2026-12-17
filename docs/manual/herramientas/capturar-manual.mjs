@@ -71,6 +71,12 @@ window.__marcar = (marcas) => {
   const faltan = [];
   for (const m of marcas) {
     let el = m.sel ? document.querySelector(m.sel) : window.__buscar(m.t ?? m.campo, !!m.campo, m.tag);
+    if (m.despues && m.t) {
+      // El primer elemento con ese texto que aparece DESPUÉS de un título (para distinguir botones repetidos).
+      const anc = window.__buscar(m.despues, false);
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      el = anc ? [...document.querySelectorAll(m.tag ? m.tag.toLowerCase() : 'button, a')].find((e) => vis(e) && (e.innerText || '').trim().toLowerCase().includes(m.t.toLowerCase()) && (anc.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) : null;
+    }
     if (!el) { faltan.push(m.t ?? m.campo ?? m.sel); continue; }
     if (m.caja) el = el.closest('[class*="rounded"]') || el;
     el.setAttribute('data-__marcado', '1');
@@ -349,7 +355,7 @@ const capitulos = [
     await foto('venta-nueva', 'Formulario para registrar una venta', { alto: 760, marcas: [
       { campo: 'Lote', n: 1, r: 'Elige un lote disponible o separado.' },
     ] });
-    await foto('venta-contado', 'Venta de contado con el pago completo', { alto: 1000, antes: async () => { await llenar('Lote', 'Mz. A · Lote 10'); await nav.esperarCarga(600); }, marcas: [
+    await foto('venta-contado', 'Venta de contado con el pago completo', { alto: 1000, antes: async () => { await llenar('Lote', 'Mz. A · Lote 11'); await nav.esperarCarga(600); }, marcas: [
       { t: 'Contado', n: 1, r: 'Forma de pago: de contado.' },
       { t: 'Ya se recibió el pago completo', n: 2, r: 'Marca si el cliente pagó todo hoy: el sistema emite el recibo.' },
       { t: 'Registrar venta', n: 3, r: 'Guarda la venta.' },
@@ -653,12 +659,13 @@ const capitulos = [
       { t: 'Obra', n: 1, tag: 'TH', r: 'La obra a la que se cargó el pago de esa quincena.' },
       { t: 'Valor pagado', n: 2, tag: 'TH', r: 'Lo que se pagó, después de descuentos y anticipos. Bajo la obra aparecen los días pagados.' },
     ] });
+    const dq = JSON.parse(readFileSync(SALIDA + 'datos-v14.json', 'utf8')).quincena;
     await ir('/nomina/liquidar', 1500);
     await poner('Obra (proyecto)', 'Remodelación');
     await pausa(500);
-    await poner('Período desde', '2026-11-16');
-    await poner('Período hasta', '2026-11-30');
-    await poner('Fecha de pago', '2026-11-30');
+    await poner('Período desde', dq.periodoInicio);
+    await poner('Período hasta', dq.periodoFin);
+    await poner('Fecha de pago', dq.fechaPago);
     await nav.clicTexto('Copiar la quincena anterior de esta obra', 'button');
     await pausa(1200);
     const dias = ['15', '13.5', '15', '14'];
@@ -740,6 +747,10 @@ const capitulos = [
       { campo: 'Color principal', n: 3, r: 'Cambia el color de los botones.' },
       { t: 'Guardar datos de la empresa', n: 4, tag: 'BUTTON', r: 'Guarda los cambios.' },
     ] });
+    await foto('config-texto-desprendible', 'Texto de recibido que sale en el desprendible de pago', { alto: 800, desplazar: 'Texto de recibido del desprendible de pago', marcas: [
+      { campo: 'Texto de recibido del desprendible de pago', n: 1, r: 'La frase que se imprime sobre la firma del trabajador. Si la dejas vacía, sale una frase por defecto. Conviene que la revise la abogada.' },
+      { t: 'Guardar datos de la empresa', n: 2, tag: 'BUTTON', r: 'Guarda los cambios.' },
+    ] });
     await foto('config-parametros', 'Configuración: reglas del negocio', { desplazar: 'Parámetros del negocio', marcas: [
       { campo: 'Cuota inicial (%)', n: 1, r: 'Porcentaje que se pide al firmar.' },
       { campo: 'Plazo máximo (meses)', n: 2, r: 'Meses máximos para pagar el saldo.' },
@@ -795,7 +806,7 @@ const capitulos = [
     await ir('/proyectos');
     const flo = await enlaceDe('main a', 'La Floresta');
     await ir(flo, 1800);
-    const lote = await enlaceDe('main a', 'Mz. A · Lote 10');
+    const lote = await enlaceDe('main a', 'Mz. A · Lote 11');
     await foto('lote-disponible', 'Ficha de un lote disponible y sus acciones', { alto: 760, antes: async () => { await ir(lote, 1500); }, marcas: [
       { t: 'Vender', n: 1, tag: 'A|BUTTON', r: 'Abre el formulario de venta con este lote.' },
       { t: 'Separar', n: 2, tag: 'BUTTON', r: 'Aparta el lote para un cliente, con valor y fecha límite.' },
@@ -1155,6 +1166,235 @@ const capitulos = [
       { t: 'Carga guardada', n: 1, caja: true, tag: 'P|DIV', r: 'La carga quedó guardada con su resumen.' },
       { t: 'Cargas anteriores', n: 2, tag: 'H2', r: 'El historial de las cargas de seguridad y salud: archivo, fecha, quién y cuántos registros.' },
     ] });
+  }),
+
+  cap('ventas-plan', async () => {
+    const ventas = await llamar('/ventas');
+    const venta = ventas.find((v) => v.estado === 'ACTIVA' && v.formaPago === 'FINANCIADO' && v.lote?.numero === '1' && v.cliente);
+    const hoyD = new Date();
+    const fechaIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const primera = fechaIso(new Date(hoyD.getFullYear(), hoyD.getMonth() + 2, 5));
+
+    await ir('/ventas/nueva', 1500);
+    await llenar('Lote', 'Mz. A · Lote 11');
+    await nav.esperarCarga(600);
+    await nav.clicTexto('Financiado');
+    await nav.esperarCarga(600);
+    await fijar('#cuotaInicialValor', '16000000');
+    await fijar('#numeroCuotas', '6');
+    await fijar('#fechaPrimeraCuota', primera);
+    await nav.esperarCarga(800);
+    await foto('venta-primera-cuota', 'Venta financiada con la fecha de la primera cuota del contrato', { alto: 1250, desplazar: 'Cuota inicial (pesos)', marcas: [
+      { campo: 'Cuota inicial (pesos)', n: 1, r: 'Lo que paga el cliente de cuota inicial.' },
+      { campo: 'Número de cuotas', n: 2, r: 'En cuántas cuotas mensuales se paga el resto.' },
+      { campo: 'Fecha de la primera cuota (opcional)', n: 3, r: 'La fecha que dice el contrato para la primera cuota (por ejemplo, el 5 de febrero). Las demás caen el mismo día de cada mes siguiente.' },
+    ] });
+    await foto('venta-vista-previa', 'Vista previa del plan de pagos antes de guardar', { alto: 1300, desplazar: 'Así quedaría el plan de pagos', marcas: [
+      { t: 'Así quedaría el plan de pagos', n: 1, tag: 'P', r: 'El plan completo, calculado con la misma regla que se usa al guardar: cada cuota con su fecha y su valor.' },
+      { t: 'Poner las fechas una por una', n: 2, tag: 'LABEL', r: 'Marca esta casilla si las fechas del contrato no van un mes tras otro: aparece una fecha editable por cuota.' },
+    ] });
+    await fijar('#valorRecibido', '7000000');
+    await nav.esperarCarga(600);
+    await foto('venta-recibido-parcial', 'Cuánto se recibió hoy de la cuota inicial', { alto: 1400, desplazar: 'Ya se recibió dinero de la cuota inicial', marcas: [
+      { t: 'Ya se recibió dinero de la cuota inicial', n: 1, tag: 'LABEL', r: 'Marca si el cliente entregó algo hoy (por ejemplo, la separación).' },
+      { campo: 'Valor recibido', n: 2, r: 'Lo que se recibió realmente. El recibo sale por este valor y el resto de la cuota inicial queda como saldo, con su fecha límite.' },
+    ] });
+
+    await ir('/ventas/' + venta.id, 2000);
+    await nav.clicTexto('Ajustar plan', 'button');
+    await nav.esperarCarga(700);
+    await foto('venta-ajustar-plan', 'Ajustar el plan de pagos de una venta ya registrada', { alto: 1500, desplazar: 'Ajustar el plan de pagos', marcas: [
+      { t: 'Ajustar el plan de pagos', n: 1, tag: 'H3|H2', r: 'Se usa cuando el contrato cambia: mover fechas, cambiar el valor de las cuotas que faltan o ampliar el plazo.' },
+      { t: 'Poner la fecha de cada cuota una por una', n: 2, tag: 'LABEL', r: 'Mueve cada cuota pendiente a la fecha que quieras.' },
+      { t: 'Cambiar el valor de las cuotas que faltan', n: 3, tag: 'LABEL', r: 'Cambia lo que vale cada cuota que falta, sin cambiar el total de la venta.' },
+      { t: 'Ampliar el plazo (agregar cuotas al final)', n: 4, tag: 'LABEL', r: 'Agrega cuotas al final del plan.' },
+    ] });
+    await nav.clicTexto('Cambiar el valor de las cuotas que faltan', 'label');
+    await nav.esperarCarga(500);
+    await nav.clicTexto('Repartir lo que falta en partes iguales', 'button');
+    await nav.esperarCarga(500);
+    await foto('venta-ajustar-valores', 'Cambiar el valor de las cuotas que faltan, con el total fijo', { alto: 1700, desplazar: 'El total del plan no cambia', marcas: [
+      { t: 'El total del plan no cambia', n: 1, tag: 'P', r: 'Lo que bajes en una cuota, súbelo en otra: el total de la venta no cambia.' },
+      { t: 'Las cuotas suman', n: 2, tag: 'P', r: 'El sistema suma al instante y te dice si cuadra o cuánto falta por repartir.' },
+      { t: 'Repartir lo que falta en partes iguales', n: 3, tag: 'BUTTON', r: 'Reparte el saldo entre las cuotas que no tienen pagos.' },
+    ] });
+    await nav.clicTexto('Cambiar el valor de las cuotas que faltan', 'label');
+    await nav.clicTexto('Ampliar el plazo (agregar cuotas al final)', 'label');
+    await nav.esperarCarga(500);
+    await llenar('Cuántas cuotas mensuales debe tener el plan en total', '14');
+    await nav.esperarCarga(800);
+    await foto('venta-ampliar-plazo', 'Ampliar el plazo agregando cuotas al final', { alto: 1300, desplazar: 'Ampliar el plazo (agregar cuotas al final)', marcas: [
+      { t: 'Ampliar el plazo (agregar cuotas al final)', n: 1, tag: 'LABEL', r: 'Activa la ampliación del plazo.' },
+      { campo: 'Cuántas cuotas mensuales debe tener el plan en total', n: 2, r: 'El número TOTAL de cuotas que debe quedar. Mientras no pase del plazo máximo configurado, no hay nada más que hacer.' },
+      { t: '(nueva)', n: 3, tag: 'SPAN', r: 'Las cuotas nuevas nacen con su valor repartido y su fecha, y se pueden editar.' },
+    ] });
+
+    await ir('/ventas/' + venta.id, 2000);
+    const actual = Number(venta.valorTotal);
+    await nav.clicTexto('Cambiar el valor', 'button');
+    await nav.esperarCarga(500);
+    await fijar('#cvNuevoValor', String(actual + 2000000));
+    await fijar('#cvMotivo', 'El lote subió de precio con el avance de la obra (demostración)');
+    await nav.clicTexto('Ver cambios', 'button');
+    await nav.esperarCarga(1200);
+    await foto('venta-cambiar-valor', 'Cambiar el valor total de una venta ya registrada', { alto: 1250, desplazar: 'Cambiar el valor de la venta', marcas: [
+      { campo: 'Nuevo valor total de la venta (pesos)', n: 1, r: 'El nuevo valor, mayor o menor al actual. Debe ser mayor a lo que el cliente ya pagó.' },
+      { campo: 'Motivo del cambio', n: 2, r: 'Obligatorio (mínimo 10 letras): queda en la auditoría.' },
+      { t: 'La venta pasaría de', n: 3, tag: 'P', r: 'La vista previa muestra cómo queda cada cuota. La diferencia se reparte en partes iguales entre las cuotas que faltan y no tienen pagos.' },
+      { t: 'Repartir a mano', n: 4, tag: 'BUTTON', r: 'Si prefieres otro reparto, escribe tú el valor de cada cuota.' },
+      { t: 'Guardar el nuevo valor', n: 5, tag: 'BUTTON', r: 'Aplica el cambio. Los recibos ya emitidos no cambian.' },
+    ] });
+  }),
+
+  cap('nomina-v14', async () => {
+    const d = JSON.parse(readFileSync(SALIDA + 'datos-v14.json', 'utf8'));
+    const poner = (etiqueta, valor, n = 0) => nav.evaluar(`(() => {
+      const ls = [...document.querySelectorAll('label')].filter((x) => x.textContent.trim().startsWith(${JSON.stringify(etiqueta)}));
+      const l = ls[${n}]; const e = l && (l.control || document.getElementById(l.htmlFor)); if (!e) return false;
+      const proto = e.tagName === 'SELECT' ? HTMLSelectElement.prototype : e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      let v = ${JSON.stringify(valor)};
+      if (e.tagName === 'SELECT') { const o = [...e.options].find((x) => x.text.includes(v)); if (!o) return false; v = o.value; }
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, v); e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
+    const q = d.quincena;
+
+    // Liquidar con prima y registrar un trabajador nuevo desde la misma pantalla
+    const url = `/nomina/liquidar?obra=${d.remodelacion}&desde=${q.periodoInicio}&hasta=${q.periodoFin}`;
+    await ir(url, 2000);
+    await nav.clicTexto('Copiar la quincena anterior de esta obra', 'button');
+    await pausa(1200);
+    await poner('Días', '8', 2);
+    await clicDespuesDe('Jorge Iván Valencia Restrepo', 'Agregar prima');
+    await pausa(600);
+    await fijar('select[id*="-tipo-"]', 'PRIMA_SERVICIOS');
+    await fijar('input[id*="-valor-"]', '420000');
+    await fijar('input[id*="-descripcion-"]', 'Prima del semestre');
+    await pausa(500);
+    await foto('nomina-liquidar-otros-pagos', 'Un trabajador con prima de servicios dentro de su pago', { alto: 900, desplazar: 'Prima del semestre', marcas: [
+      { sel: 'select[id*="-tipo-"]', n: 1, r: 'El tipo de pago: prima de servicios, bonificación u otro pago (en «otro» escribes de qué es).' },
+      { sel: 'input[id*="-valor-"]', n: 2, r: 'El valor lo escribes tú: el sistema no calcula la prima, solo la suma al pago y al costo de la obra.' },
+      { sel: 'input[id*="-descripcion-"]', n: 3, r: 'Una descripción para que quede claro en el desprendible.' },
+    ] });
+    await foto('nomina-nuevo-trabajador', 'Registrar un trabajador nuevo sin salir de la liquidación', { alto: 1060, conMenu: true, antes: async () => {
+      await ir(url, 1800);
+      await nav.clicTexto('Registrar un trabajador nuevo', 'button');
+      await pausa(900);
+    }, marcas: [
+      { t: 'Nuevo trabajador', n: 1, tag: 'H2', r: 'La ventana con el mismo formulario del trabajador: al guardar, queda en la lista de la quincena y lo que ya escribiste no se pierde.' },
+    ] });
+
+    // Lista de liquidaciones y detalle
+    await ir('/nomina/liquidaciones', 2000);
+    await foto('nomina-liquidaciones', 'Liquidaciones de nómina por obra y quincena', { alto: 760, marcas: [
+      { t: 'Desprendibles', n: 1, tag: 'TH', r: 'Cuántos desprendibles faltan por imprimir o por firmar en cada quincena.' },
+      { t: 'Ver o corregir', n: 2, tag: 'A', r: 'Abre la liquidación para corregir un pago o imprimir los desprendibles.' },
+    ] });
+    await ir(`/nomina/liquidaciones/${d.remodelacion}/${q.periodoInicio}/${q.periodoFin}`, 2500);
+    await foto('nomina-liquidacion-detalle', 'Detalle de una liquidación', { alto: 1500, marcas: [
+      { t: 'Imprimir todos los desprendibles', n: 1, tag: 'BUTTON', r: 'Imprime el desprendible de todos los trabajadores de la quincena, dos por hoja.' },
+      { t: 'Reimprimir desprendible', n: 2, tag: 'BUTTON', r: 'Vuelve a imprimir uno solo, con el mismo número.' },
+      { t: 'Corregir', n: 3, tag: 'BUTTON', r: 'Corrige el pago de un trabajador (días, valores u otros pagos), con un motivo.' },
+    ] });
+    await nav.clicTexto('Corregir', 'button');
+    await pausa(700);
+    await foto('nomina-corregir-pago', 'Corregir un pago ya liquidado', { alto: 1400, desplazar: '¿Por qué se corrige?', marcas: [
+      { t: '¿Por qué se corrige?', n: 1, tag: 'LABEL', r: 'Obligatorio: queda en la auditoría con el valor anterior y el nuevo.' },
+      { t: 'Guardar corrección', n: 2, tag: 'BUTTON', r: 'Si el pago tenía un desprendible sin firmar, se anula y se imprime otro con número nuevo.' },
+    ] });
+    await ir(`/nomina/liquidaciones/${d.remodelacion}/${q.periodoInicio}/${q.periodoFin}`, 2500);
+    await foto('nomina-desprendible-soporte', 'Estado del desprendible y soporte firmado', { alto: 1000, desplazar: 'Firmado el', marcas: [
+      { t: 'Firmado el', n: 1, tag: 'SPAN', r: 'El trabajador ya firmó: el soporte (PDF o foto) quedó adjunto y este pago ya no se puede corregir.' },
+      { t: 'Por firmar', n: 2, tag: 'SPAN', r: 'Impreso, pero todavía sin el soporte firmado.' },
+      { t: 'Adjuntar firmado', n: 3, tag: 'BUTTON', r: 'Sube la foto o el PDF del desprendible firmado, con la fecha de la firma.' },
+    ] });
+    await fotoPdf('nomina-desprendible-pdf', 'Desprendible de pago impreso', `/nomina/desprendibles/pdf?ids=${d.desprendibleJorge}`, { ancho: 1200, alto: 830 });
+
+    // Liquidación por retiro
+    await ir('/trabajadores/' + d.trabajadores.carlos, 2000);
+    await foto('trabajador-retirado', 'Ficha de un trabajador retirado', { alto: 800, marcas: [
+      { t: 'Liquidar retiro', n: 1, tag: 'BUTTON|A', r: 'Abre la liquidación por retiro: el último período trabajado y los valores finales que se digitan.' },
+    ] });
+    await ir(`/trabajadores/${d.trabajadores.carlos}/liquidar-retiro`, 2000);
+    await foto('nomina-liquidar-retiro', 'Liquidación por retiro', { alto: 1230, marcas: [
+      { campo: 'Obra', n: 1, r: 'La obra a la que se carga el costo.' },
+      { campo: 'Días', n: 2, r: 'Los días del último período que se le deben, si alguno.' },
+      { t: 'Liquidación por retiro', n: 3, tag: 'H2|H3', r: 'Cesantías, vacaciones o lo que corresponda: tú digitas cada valor con su descripción. El sistema no calcula prestaciones.' },
+    ] });
+
+    // Reporte de mano de obra: consolidado por trabajador
+    await ir('/reportes?reporte=mano-de-obra', 3000);
+    await foto('reporte-consolidado-trabajador', 'Consolidado por trabajador con alertas de doble liquidación', {
+      alto: 1050,
+      antes: async () => { await nav.clicTexto('Ver reporte', 'button'); await nav.esperarCarga(2500); },
+      desplazar: 'Consolidado por trabajador',
+      marcas: [
+        { t: 'Consolidado por trabajador', n: 1, tag: 'H2|H3|P|SPAN|DIV', r: 'Todo lo pagado a cada trabajador en el período, sumando todas las obras.' },
+        { t: 'Revisar', n: 2, tag: 'TH', r: 'Avisa si un trabajador suma más días de los que tiene el período o si dos pagos de la misma obra se cruzan.' },
+      ],
+    });
+  }),
+
+  cap('sst-v14', async () => {
+    const d = JSON.parse(readFileSync(SALIDA + 'datos-v14.json', 'utf8'));
+    const maestro = '/sst/trabajadores/' + d.trabajadores.maria;
+    const juan = '/sst/trabajadores/' + d.trabajadores.juan;
+
+    await ir(maestro, 2200);
+    await foto('sst-corregir-afiliacion', 'Corregir la fecha real de una afiliación', { alto: 1000, antes: async () => {
+      await clicDespuesDe('Afiliaciones a la seguridad social', 'Corregir fecha');
+      await pausa(700);
+    }, desplazar: 'Afiliaciones a la seguridad social', marcas: [
+      { campo: 'Afiliado desde', n: 1, r: 'La fecha real que dice el certificado de afiliación. No puede ser anterior al ingreso del trabajador ni cruzarse con otra afiliación del mismo tipo.' },
+      { campo: 'Motivo de la corrección', n: 2, r: 'Obligatorio: queda en la auditoría con la fecha anterior y la nueva.' },
+      { t: 'Guardar fecha', n: 3, tag: 'BUTTON', r: 'Guarda la corrección.' },
+    ] });
+
+    await ir(maestro, 2200);
+    await foto('sst-editar-datos', 'Corregir los datos personales y de contacto desde SST', { alto: 1100, antes: async () => {
+      await nav.clicTexto('Corregir datos', 'button');
+      await pausa(700);
+    }, marcas: [
+      { t: 'Guardar datos', n: 1, tag: 'BUTTON', r: 'Desde SST solo se corrigen nombres, nacimiento, sexo, cargo, área y contacto. El salario, el banco, el contrato y el ingreso los maneja nómina.' },
+    ] });
+
+    await ir(juan, 2200);
+    await foto('sst-documentos-corregir', 'Documentos de un trabajador: corregir, anular y ver los anulados', { alto: 900, desplazar: 'Certificados de afiliación, autorización de datos y otros soportes', marcas: [
+      { t: 'Corregir datos', despues: 'Certificados de afiliación, autorización de datos y otros soportes', n: 1, tag: 'BUTTON', r: 'Cambia el tipo o la descripción del documento. El archivo no se cambia.' },
+      { t: 'Anular', despues: 'Certificados de afiliación, autorización de datos y otros soportes', n: 2, tag: 'BUTTON', r: 'Si subiste un archivo equivocado, anúlalo con un motivo y sube el correcto.' },
+      { t: 'Documentos anulados', n: 3, tag: 'SUMMARY', r: 'Los anulados no se borran ni se pueden abrir: quedan en esta lista con quién, cuándo y por qué.' },
+    ] });
+
+    await ir('/sst/capacitaciones/externas', 2200);
+    await foto('sst-capacitaciones-externas', 'Capacitaciones dictadas por entidades externas', { alto: 900, marcas: [
+      { t: 'Capacitaciones externas', n: 1, tag: 'A', r: 'Esta pestaña es aparte del plan de capacitaciones de la empresa: no genera alertas ni cuenta en el cumplimiento.' },
+      { t: 'Registrar capacitación externa', n: 2, tag: 'BUTTON|A', r: 'Registra un curso dictado por la ARL u otra entidad.' },
+      { t: 'Soportes', n: 3, tag: 'TH', r: 'Cuántos archivos (listado de asistencia, certificados) tiene cada capacitación.' },
+    ] });
+    await foto('sst-capacitacion-externa-form', 'Formulario para registrar una capacitación externa', { alto: 1250, antes: async () => {
+      await nav.clicTexto('Registrar capacitación externa', 'button');
+      await pausa(700);
+    }, marcas: [
+      { campo: 'Entidad', n: 1, r: 'La entidad que dictó el curso (ARL, bomberos, Cruz Roja...). La lista recuerda las que ya usaste.' },
+      { campo: 'Capacitador', n: 2, r: 'La persona que lo dictó.' },
+      { campo: 'Asistentes', n: 3, r: 'Cuántas personas asistieron. Se anota solo el número, no cada trabajador.' },
+      { t: 'Registrar capacitación', n: 4, tag: 'BUTTON', r: 'Guarda el registro. Después puedes adjuntar los soportes.' },
+    ] });
+    const externas = await llamar('/sst/capacitaciones-externas');
+    const lista = Array.isArray(externas) ? externas : (externas.items ?? externas.capacitaciones ?? []);
+    await ir('/sst/capacitaciones/externas/' + (d.capacitacionExterna), 2200);
+    await foto('sst-capacitacion-externa-detalle', 'Detalle de una capacitación externa con sus soportes', { alto: 1000, marcas: [
+      { t: 'Soportes de la capacitación', n: 1, tag: 'H2|H3', r: 'Adjunta el listado de asistencia o el certificado (PDF, PNG o JPG de hasta 10 MB).' },
+      { t: 'Anular', n: 2, tag: 'BUTTON', r: 'Si se registró por error, se anula con un motivo: no se borra.' },
+    ] });
+    await ir('/sst/reportes', 2200);
+    await foto('sst-reporte-capacitaciones-externas', 'Reporte de capacitaciones con la tabla de las externas', { alto: 1500,
+      antes: async () => {
+        await nav.clicTexto('Capacitaciones y su cobertura', 'button');
+        await pausa(500);
+        await nav.clicTexto('Ver reporte', 'button');
+        await nav.esperarCarga(2500);
+      }, desplazar: 'Capacitaciones dictadas por entidades externas (ARL y otras)', marcas: [
+        { t: 'Capacitaciones dictadas por entidades externas (ARL y otras)', n: 1, tag: 'H2|H3|P|SPAN|DIV', r: 'Una tabla aparte, solo si hay capacitaciones externas en el período.' },
+      ] });
   }),
 
   cap('operaciones', async () => {

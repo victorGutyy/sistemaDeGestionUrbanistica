@@ -15,8 +15,8 @@ TITULO = "Manual de usuario del Sistema de gestión de urbanismo"
 SUBTITULO = "Guía paso a paso para vender lotes, registrar abonos, cuidar la caja y entender las finanzas"
 AUTOR = "Victor Alfonso Gutierrez Lopez"
 EDICION = "Edición para Balder Ingeniería y Mantenimiento SAS"
-VERSION = "Versión 1.3"
-FECHA = "Noviembre de 2026"
+VERSION = "Versión 1.4"
+FECHA = "Diciembre de 2026"
 
 C = []  # contenido
 
@@ -45,7 +45,7 @@ ul("Los **círculos rojos con un número** señalan el botón, el campo o la zon
    "Los cuadros de **Consejo** te ayudan a trabajar mejor. Los cuadros de **Importante** te avisan de algo que no se puede deshacer o que conviene hacer con cuidado.",
    "Todas las imágenes usan **datos de demostración inventados** (personas, documentos, teléfonos y valores ficticios). Ningún dato real de la empresa ni de sus clientes aparece en este manual.")
 h2("Esta versión del manual")
-p("Este manual describe el sistema tal como está hoy. La versión 1.1 agregó el capítulo de Seguridad y salud en el trabajo. La versión 1.2 le suma el **ausentismo** (incapacidades y licencias con su liquidación de apoyo), los **reportes de SST** y la **carga de datos de SST desde Excel**, y actualiza Nómina, Importar desde Excel, Configuración, los permisos de cada rol, el glosario y las preguntas frecuentes. La versión 1.3 agrega la **nómina por obra y quincena** (cargos con su valor día, liquidar la quincena de una obra y el costo de la mano de obra de cada obra), los **acuerdos de pago** (para respetar los arreglos con los clientes: pausan los avisos y el interés de mora), la **cuota inicial libre** en las ventas financiadas, el rol **Soporte técnico**, la flecha **Volver** en todas las pantallas y un aspecto renovado con el logo de la empresa de fondo. Cuando se agreguen funciones nuevas, el manual se actualizará y cambiará el número de versión que aparece en la portada.")
+p("Este manual describe el sistema tal como está hoy. La versión 1.1 agregó el capítulo de Seguridad y salud en el trabajo. La versión 1.2 le suma el **ausentismo** (incapacidades y licencias con su liquidación de apoyo), los **reportes de SST** y la **carga de datos de SST desde Excel**, y actualiza Nómina, Importar desde Excel, Configuración, los permisos de cada rol, el glosario y las preguntas frecuentes. La versión 1.3 agrega la **nómina por obra y quincena** (cargos con su valor día, liquidar la quincena de una obra y el costo de la mano de obra de cada obra), los **acuerdos de pago** (para respetar los arreglos con los clientes: pausan los avisos y el interés de mora), la **cuota inicial libre** en las ventas financiadas, el rol **Soporte técnico**, la flecha **Volver** en todas las pantallas y un aspecto renovado con el logo de la empresa de fondo. La versión 1.4 agrega el **plan de pagos a la medida** de cada contrato (fecha de la primera cuota, fechas una por una, cuota inicial parcial, ajustar fechas y valores de las cuotas, ampliar el plazo y **cambiar el valor total de una venta** ya registrada); en Nómina, la **prima y otros pagos**, **corregir pagos ya liquidados**, el **desprendible de pago** con su soporte firmado, la **liquidación por retiro** y el **consolidado por trabajador** con alertas de doble liquidación; y en Seguridad y salud, **corregir la fecha de una afiliación**, **corregir datos y documentos** de un trabajador y las **capacitaciones externas**. Cuando se agreguen funciones nuevas, el manual se actualizará y cambiará el número de versión que aparece en la portada.")
 h2("Qué cambia según tu rol")
 p("No todas las personas ven todas las opciones. El menú se adapta al rol que tiene tu cuenta (Gerente, Administrador, Consulta, Contratista SST o Soporte técnico). Si en este manual lees una opción que no aparece en tu menú, es porque tu rol no la incluye. En el Apéndice A hay un cuadro completo.")
 
@@ -224,7 +224,7 @@ p("Una venta une un lote, un comprador y una forma de pago. Desde aquí se regis
 h2("Para qué sirve")
 p("Registrar la venta de un lote genera automáticamente su plan de cuotas (si es financiada) y deja el lote como vendido. Desde el detalle de la venta se registran los abonos, se adjuntan los documentos firmados y, si el comprador se retira, se registra el desistimiento.")
 h2("Quién puede usarlo")
-p("Todos los roles ven las ventas. Registrar ventas lo hacen el gerente y el administrador. Aprobar o rechazar una venta con excepción, y registrar un desistimiento, lo hace solo el gerente.")
+p("Todos los roles ven las ventas. Registrar ventas, **ajustar su plan de pagos** y **cambiar su valor** lo hacen el gerente y el administrador. Aprobar o rechazar una venta con excepción, y registrar un desistimiento, lo hace solo el gerente.")
 h2("Qué ventajas te da")
 ul("El plan de cuotas se calcula solo, con valores en pesos enteros y sin errores de suma.",
    "Las condiciones del negocio (cuota inicial, plazo máximo) vienen de la configuración, así que no dependen de la memoria de nadie.",
@@ -247,11 +247,48 @@ h3("Venta financiada")
 p("Elige **Financiado** (1) y se despliegan las condiciones, como en la {fig:venta-financiada}. La **cuota inicial** (2) se escribe en pesos: es libre, el valor lo acuerdan el cliente y la empresa, y no hay un mínimo. El sistema te sugiere el porcentaje configurado (por defecto, 30 %) con el botón **Usar la sugerida** (3) y te dice a qué porcentaje equivale lo que escribiste. El **número de cuotas** (4) (por defecto, 12) divide el saldo en cuotas iguales. El sistema te muestra al instante la cuota inicial, el saldo a financiar y el valor aproximado de cada cuota. La financiación de la empresa no cobra interés. Si el cliente ya entregó la cuota inicial, marca la casilla y elige el medio de pago.")
 fig("venta-financiada")
 importante("Si el plazo supera el máximo configurado, la venta se guarda como **pendiente de aprobación** y pide un motivo. No se genera su plan de cuotas hasta que el gerente la apruebe. Una cuota inicial menor a la sugerida no necesita aprobación: la pantalla solo te avisa.")
+h3("Poner las fechas del contrato")
+p("Muchos contratos no dicen “un mes después de la venta”, sino “a partir de febrero, los 5 de cada mes”. Para respetarlo, escribe esa fecha en **Fecha de la primera cuota** (3 en la {fig:venta-primera-cuota}). Las demás cuotas caen el mismo día de cada mes siguiente (si el día no existe en un mes, por ejemplo el 31, ese mes usa su último día y el siguiente vuelve al 31). Si dejas la fecha vacía, la primera cuota vence un mes después de la fecha de venta.")
+fig("venta-primera-cuota")
+p("Apenas llenas el valor, la cuota inicial y el número de cuotas, el formulario te muestra **cómo quedaría el plan de pagos** ({fig:venta-vista-previa}): la cuota inicial y cada cuota con su fecha y su valor, y la suma, que siempre cuadra con el saldo (la última cuota absorbe el residuo del redondeo). Es una vista previa: todavía no se guardó nada.")
+fig("venta-vista-previa")
+p("Si las fechas del contrato **no siguen un mes tras otro** (por ejemplo, dos cuotas: el 15 de agosto y el 15 de diciembre), marca **Poner las fechas una por una** (2). Aparece una fecha editable por cada cuota; el sistema exige que estén en orden y que ninguna sea anterior a la venta.")
+h3("Cuando el cliente entrega solo una parte de la cuota inicial")
+p("A veces el cliente deja una **separación** y el resto de la cuota inicial llega después. Marca **Ya se recibió dinero de la cuota inicial** (1 en la {fig:venta-recibido-parcial}) y escribe en **Valor recibido hoy** (2) lo que realmente entregó. El recibo sale por ese valor, y lo que falta queda como **cuota inicial pendiente**, con la fecha límite que indiques (es opcional). Si lo dejas vacío, el sistema entiende que se recibió la cuota inicial completa.")
+fig("venta-recibido-parcial")
 h3("Seguir una venta")
 p("El detalle de una venta ({fig:venta-financiada-detalle}) tiene arriba el botón **Registrar abono** (1) y tres tarjetas: lo que el cliente ya pagó (2), el saldo pendiente (3) y la próxima cuota (4). También muestra si el cliente está al día o tiene cuotas vencidas.")
 fig("venta-financiada-detalle")
 p("Más abajo está el **plan de cuotas** ({fig:venta-cuotas}): la cuota inicial y cada cuota con su vencimiento, su valor y su estado (**Pagada**, **Parcial** o **Pendiente**).")
 fig("venta-cuotas")
+h3("Ajustar el plan de pagos de una venta ya registrada")
+p("Cuando el contrato cambia después de la venta (el cliente pide mover una cuota, se acuerda otro reparto del saldo o se alarga el plazo), no hace falta anular nada: en el detalle de la venta, debajo de los datos, está la tarjeta **Ajustar el plan de pagos** ({fig:venta-ajustar-plan}). Solo aparece en ventas financiadas activas y la usan el gerente y el administrador. Permite tres cosas, solas o juntas:")
+ul("**Mover las fechas** de las cuotas que faltan (2): cambias la fecha de la primera cuota pendiente y las demás la siguen, o marcas **Poner la fecha de cada cuota una por una**.",
+   "**Cambiar el valor de las cuotas que faltan** (3), sin cambiar el total de la venta.",
+   "**Ampliar el plazo** (4), agregando cuotas al final del plan.")
+fig("venta-ajustar-plan")
+ol("En el detalle de la venta, pulsa **Ajustar plan**.",
+   "Escribe **por qué se ajusta** (obligatorio, mínimo 10 letras): queda en la auditoría.",
+   "Marca lo que quieres cambiar y llena los datos.",
+   "Pulsa **Ver cambios**: el sistema te muestra cada cuota con su valor y su fecha de antes y de después, y no guarda nada todavía.",
+   "Si todo está bien, pulsa **Guardar ajuste**.")
+h3("Cambiar el valor de las cuotas que faltan")
+p("Al marcar **Cambiar el valor de las cuotas que faltan** puedes escribir el valor de cada cuota pendiente ({fig:venta-ajustar-valores}). La regla es que **el total del plan no cambia**: lo que bajes en una cuota tienes que subirlo en otra, y el sistema suma al instante (2) y te dice cuánto falta repartir o cuánto sobra. El botón **Repartir lo que falta en partes iguales** (3) lo hace por ti. **Ver cambios** queda bloqueado mientras la suma no cuadre. Una cuota **pagada** no se puede tocar, y una con un pago parcial no puede quedar por debajo de lo que ya se pagó.")
+fig("venta-ajustar-valores")
+h3("Ampliar el plazo")
+p("Si el cliente necesita más tiempo, marca **Ampliar el plazo (agregar cuotas al final)** (1 en la {fig:venta-ampliar-plazo}) y escribe cuántas cuotas debe tener el plan **en total** (2): debe ser mayor a las actuales. Las cuotas que ya existen se conservan y se agregan las del final (3). El sistema reparte el **saldo pendiente** en partes iguales entre las cuotas que no tienen pagos y las nuevas, y las fechas nuevas siguen el mismo día de cada mes; puedes editar cada valor y cada fecha antes de guardar.")
+fig("venta-ampliar-plazo")
+importante("Reducir el plazo no existe: una cuota que ya tuvo avisos al cliente no se puede borrar. Pasar del **plazo máximo** configurado (hoy 12 cuotas) exige un permiso especial: lo tiene el gerente y, **por ahora y de forma temporal** (mientras se migra la información desde Excel), también el administrador. El gerente decide cuándo se le quita. Al cambiar las fechas de una cuota, el sistema libera su recordatorio: el cliente volverá a recibir el aviso de la fecha nueva.")
+h3("Cambiar el valor total de la venta")
+p("Los lotes cambian de precio según el avance de la obra, y a veces el trato con el cliente termina en un valor distinto al que se escribió al vender (por ejemplo, de $55.000.000 a $57.000.000, o a uno menor). Para eso, en el detalle de una venta activa (de contado o financiada) está la tarjeta **Cambiar el valor de la venta** ({fig:venta-cambiar-valor}). La usan el gerente y el administrador.")
+ol("Pulsa **Cambiar el valor** y escribe el **nuevo valor total** (1), en pesos. Debe ser mayor a lo que el cliente ya pagó: la pantalla te lo recuerda.",
+   "Escribe el **motivo del cambio** (2): obligatorio, mínimo 10 letras.",
+   "Pulsa **Ver cambios**. El sistema te muestra la venta pasando del valor anterior al nuevo (3) y cómo queda cada cuota. La diferencia se **reparte en partes iguales entre las cuotas que faltan y no tienen pagos** (incluida la cuota inicial si sigue pendiente); si queda un sobrante de pesos, va a la última. Si todas las cuotas pendientes ya tienen pagos parciales, la diferencia va a la última.",
+   "Si prefieres otro reparto, pulsa **Repartir a mano** (4) y escribe tú el valor de cada cuota: tienen que sumar exactamente el nuevo valor.",
+   "Pulsa **Guardar el nuevo valor** (5).")
+fig("venta-cambiar-valor")
+p("Las cuotas ya pagadas no cambian, y una cuota con un pago parcial no puede quedar por debajo de lo pagado. Las cuotas cuyo valor cambia vuelven a quedar listas para su recordatorio.")
+importante("Cambiar el valor de la venta **no cambia el precio del lote** en su ficha (ese precio se edita aparte, y solo mientras el lote está disponible o separado) **ni los recibos que ya se emitieron**. Cada cambio queda en la auditoría con el valor anterior, el nuevo, el motivo y las cuotas antes y después. Por ahora el cambio, sea para subir o para bajar el valor, lo pueden hacer el gerente y el administrador; el cliente no recibe ningún aviso automático.")
 h3("Registrar un acuerdo de pago con el cliente")
 p("A veces la empresa llega a un arreglo con un cliente: por ejemplo, que pague algunas cuotas al final del plan. Para respetarlo sin que el sistema le siga cobrando como a los demás, en el detalle de la venta hay un recuadro **Acuerdo de pago**. Solo aparece en las ventas financiadas y activas, y solo lo manejan el gerente y el administrador.")
 ol("En el detalle de la venta, busca el recuadro **Acuerdo de pago** y pulsa **Registrar acuerdo**.",
@@ -519,6 +556,7 @@ h2("Quién puede usarlo")
 p("Gerente y administrador: los dos manejan los cargos, los trabajadores y la liquidación de la quincena. El rol Soporte técnico puede verla, sin cambiar nada. El rol Consulta no ve esta opción.")
 h2("Qué ventajas te da")
 ul("Cada obra sabe cuánto le cuesta su mano de obra, quincena por quincena.",
+   "Cada pago tiene su **desprendible** imprimible, con número propio y soporte firmado.",
    "El valor del día de cada trabajador se define una vez y cada pago guarda el valor con que se liquidó, así un cambio de tarifa no altera lo ya pagado.",
    "Liquidas toda una quincena de una obra de una sola vez, y puedes copiar a los mismos trabajadores de la quincena anterior.",
    "El sistema calcula solo lo devengado, las horas extra y lo que se paga después de anticipos y descuentos, en pesos enteros.",
@@ -532,6 +570,9 @@ tabla("nomina-palabras", "Palabras que verás al liquidar", ["Palabra", "Qué si
     ["Anticipo y descuento", "Dinero que ya se le entregó antes o que se le descuenta. Se restan de lo que se paga, pero no bajan el costo de la obra."],
     ["A pagar", "Lo que sale de caja: lo devengado menos anticipos y descuentos."],
     ["Quincena", "Del 1 al 15 y del 16 al último día del mes. Puedes cambiar las fechas si el pago cubre otro período."],
+    ["Otros pagos", "Prima de servicios, bonificación u otro pago que se suma al del trabajador. El valor lo escribes tú: el sistema no lo calcula."],
+    ["Desprendible", "El comprobante impreso del pago de cada trabajador, con su número propio (N-000001). Se firma en papel y se guarda su foto o PDF."],
+    ["Por firmar", "Desprendible ya impreso al que todavía no se le ha adjuntado el soporte firmado."],
 ], [24, 76], "Nota. Un trabajador recibe un pago por cada obra en la que trabaja: si estuvo en dos obras, se liquida una y luego la otra.")
 h2("Paso a paso")
 h3("Ver los trabajadores")
@@ -556,7 +597,54 @@ ol("Elige la **obra** (1). Es la obra a la que se carga el costo.",
 fig("nomina-liquidar")
 fig("nomina-liquidar-total")
 p("La liquidación se guarda **toda junta o no se guarda nada**: si algo está mal en una tarjeta, el sistema te lo dice y no deja a medias la quincena. También te protege de errores: no deja pagar dos veces al mismo trabajador en la misma obra y período, y te avisa si los días de una persona en el período pasan de los días del calendario.")
-importante("Una liquidación guardada **no se borra**. Si te equivocaste, díselo al gerente: queda en la auditoría y se corrige con un registro nuevo. Si el día de caja ya está cerrado, el sistema no deja registrar pagos con esa fecha.")
+importante("Una liquidación guardada **no se borra**: se **corrige** (mira “Ver, corregir e imprimir las liquidaciones”, más abajo) y cada corrección queda en la auditoría. Hoy no existe “anular” un pago: si un trabajador quedó incluido por error en una quincena, avísale al gerente. Si el día de caja ya está cerrado, el sistema no deja registrar ni corregir pagos con esa fecha.")
+h3("Agregar la prima, una bonificación u otro pago")
+p("Además de los días trabajados, a un trabajador le puedes sumar otros pagos dentro del mismo pago: la **prima de servicios**, una **bonificación** u **otro pago**. En su tarjeta pulsa **+ Agregar prima, bonificación u otro pago** ({fig:nomina-liquidar-otros-pagos}): elige el tipo (1), escribe el **valor** (2) y una descripción (3). Si eliges **Otro pago**, la descripción es obligatoria. Puedes agregar varios renglones al mismo trabajador.")
+fig("nomina-liquidar-otros-pagos")
+p("El **valor lo escribes tú**: el sistema no calcula la prima ni ninguna prestación; solo la suma a lo que se le paga y al costo de la obra. Si el trabajador no tuvo días en el período (solo se le paga la prima), deja los **días en 0** y escoge un período distinto al de la quincena (por ejemplo, el mes de la prima), para que no se mezcle con ella. Cada renglón sale en el desprendible y en el reporte de mano de obra.")
+h3("Registrar un trabajador nuevo sin salir de la liquidación")
+p("Si el trabajador que necesitas todavía no existe, en la parte de abajo de la lista pulsa **Registrar un trabajador nuevo** (debajo de “Agregar un trabajador”). Se abre una ventana con el mismo formulario del trabajador ({fig:nomina-nuevo-trabajador}). Al guardarlo, queda agregado a la liquidación y **lo que ya escribiste no se pierde**.")
+fig("nomina-nuevo-trabajador")
+h3("Ver, corregir e imprimir las liquidaciones")
+p("El botón **Liquidaciones** de la pantalla de Nómina abre la lista de todas las quincenas liquidadas, una fila por obra y quincena ({fig:nomina-liquidaciones}): cuántos trabajadores, lo devengado, lo pagado, el último día de pago y el estado de los **desprendibles** (1). Puedes filtrar por obra y marcar **Solo las que tienen desprendibles sin firmar**. Con **Ver o corregir** (2) entras al detalle.")
+fig("nomina-liquidaciones")
+p("En el detalle de una liquidación ({fig:nomina-liquidacion-detalle}) ves el pago de cada trabajador: días por valor día, horas extra, novedades, devengado y pagado. Desde aquí puedes **imprimir todos los desprendibles** (1), **reimprimir** uno (2), **corregir** un pago (3) y **agregar un trabajador que faltó** (abre la liquidación con la obra y las fechas ya elegidas).")
+fig("nomina-liquidacion-detalle")
+p("Para corregir un pago pulsa **Corregir** en la tarjeta del trabajador ({fig:nomina-corregir-pago}). Cambia los días, el valor día, las horas extra, las novedades, los otros pagos, la fecha o el medio de pago, y escribe **¿Por qué se corrige?** (1): es obligatorio y queda en la auditoría junto al valor anterior y el nuevo. El sistema te muestra cómo cambian lo devengado y lo que se paga, y el botón **Guardar corrección** (2) solo se habilita si cambiaste algo.")
+fig("nomina-corregir-pago")
+ul("Solo se corrigen pagos de una **obra** y con **días** (los anteriores a la nómina por obra no).",
+   "Si el pago ya tenía un desprendible impreso, **ese desprendible se anula** (queda registrado) y al imprimir de nuevo sale uno con **número nuevo**.",
+   "Un pago cuyo desprendible ya tiene el **soporte firmado** **no se puede corregir**: el botón aparece desactivado. Primero habría que anular el soporte (ver más abajo).",
+   "No se puede corregir un pago cuya fecha cae en un día de caja ya cerrado, ni de una obra finalizada.")
+h3("Imprimir el desprendible de pago")
+p("El **desprendible** es el comprobante que se le entrega al trabajador. Se imprime desde el detalle de la liquidación (**Imprimir todos los desprendibles** o **Imprimir desprendible** en la tarjeta de uno) o, al terminar de guardar una liquidación, con **Imprimir desprendibles**. Sale en un PDF, **dos por hoja**, con una línea de corte ({fig:nomina-desprendible-pdf}).")
+fig("nomina-desprendible-pdf")
+ul("Cada desprendible tiene su **número propio** (N-000001, N-000002…), que no se repite ni se reutiliza. El número se asigna la **primera vez** que se imprime; **reimprimirlo** da el mismo papel con el mismo número.",
+   "Muestra los conceptos (días, horas extra, otros pagos, anticipos y descuentos), el neto pagado en números y en letras, el texto de recibido y los espacios para la firma, la cédula y la fecha en que recibe.",
+   "Lleva el **total de días laborados en la quincena en todas las obras**, con el desglose por obra. Por eso conviene **liquidar todas las obras de la quincena antes de imprimir**: lo que ya se imprimió no cambia solo. Al abrir una liquidación, un recuadro azul te avisa si el trabajador también trabajó en otra obra en esa quincena y cuántos días; y si después de imprimir se liquida otra obra, te avisa que el papel quedó desactualizado (se arregla corrigiendo el pago con su motivo y reimprimiendo).",
+   "La frase de recibido que va sobre la firma (“Declaro que recibí el pago descrito en este desprendible”) se puede cambiar en **Configuración → Empresa** ({fig:config-texto-desprendible}).")
+fig("config-texto-desprendible")
+consejo("Pide a la abogada de la empresa que revise el texto de recibido antes de empezar a usarlo con todos los trabajadores.")
+h3("Guardar el desprendible firmado")
+p("Cuando el trabajador firma el papel, se guarda su foto o PDF como prueba. En el detalle de la liquidación, cada trabajador muestra el estado de su desprendible ({fig:nomina-desprendible-soporte}): **Por firmar** (2) si está impreso pero sin soporte, o **Firmado el…** (1) cuando ya lo tiene.")
+fig("nomina-desprendible-soporte")
+ol("Pulsa **Adjuntar firmado** (3).",
+   "Elige el archivo (PDF, PNG o JPG, de hasta 10 MB) y escribe la **fecha de la firma**. No puede ser futura ni anterior a la fecha en que se imprimió.",
+   "Guarda. El estado pasa a **Firmado** y puedes abrirlo con **Ver desprendible firmado**.")
+p("Si adjuntaste el archivo equivocado, pulsa **Anular soporte** y escribe el motivo: el archivo no se borra, queda anulado con su motivo, y el pago vuelve a **Por firmar** para subir el correcto. En la lista de Liquidaciones, la columna **Desprendibles** te dice de un vistazo cuántos están **sin imprimir**, **por firmar** o **todos firmados**.")
+importante("Los pagos hechos antes de existir los desprendibles aparecen como “sin imprimir”. Un desprendible firmado protege el pago: no se corrige mientras tenga el soporte vigente.")
+h3("Liquidar el retiro de un trabajador")
+p("Cuando un trabajador se retira, en su ficha aparece el botón **Liquidar retiro** ({fig:trabajador-retirado}), mientras no se le haya liquidado el retiro.")
+fig("trabajador-retirado")
+p("En la pantalla de la {fig:nomina-liquidar-retiro} elige la **obra** a la que se carga el costo (1), la fecha de pago, el período y el medio de pago. En **Último período trabajado** (2) escribe los días que trabajó y no se le han pagado (puedes dejarlos en 0 si ya se le pagaron), con el anticipo o los descuentos que correspondan. Y en **Liquidación por retiro** (3) agrega un renglón por cada concepto (cesantías, vacaciones, prima proporcional, indemnización…), cada uno con su **valor** y su **concepto**, que son obligatorios.")
+fig("nomina-liquidar-retiro")
+ul("El sistema **no calcula prestaciones**: tú escribes cada valor, como en cualquier otro pago.",
+   "Solo se le liquida el retiro a un trabajador **retirado**, **una sola vez**. El período no puede empezar después de la fecha de retiro, y a un retirado no se le paga una quincena común.",
+   "Al guardar, puedes imprimir su desprendible, que dice “Liquidación por retiro”. También aparece en el reporte de mano de obra.")
+h3("Revisar si hay posibles dobles liquidaciones")
+p("Como los trabajadores rotan entre obras, un error fácil es pagar de más a alguien. El reporte **Costo de mano de obra por obra y quincena** trae la sección **Consolidado por trabajador (todas las obras)** ({fig:reporte-consolidado-trabajador}): un renglón por trabajador con todo lo que se le pagó, sumando las obras (1). La columna **Revisar** (2) avisa cuando un trabajador suma **más días de los que tiene el período** (por ejemplo, 19,5 días en una quincena de 15) o cuando dos pagos de la **misma obra** tienen períodos que se cruzan. Los que hay que revisar salen arriba, y el total te dice cuántos son.")
+fig("reporte-consolidado-trabajador")
+importante("El sistema solo bloquea un pago cuando obra, trabajador y fechas son **idénticos** a uno ya guardado. Un pago de la misma obra con fechas parecidas pero distintas (del 16 al 30 y del 16 al 29) sí se guarda: por eso existe esta revisión. Cuando una alerta es real, corrige el pago con su motivo. Los pagos sin obra o sin días no entran en la comparación.")
 h3("Ver los pagos de un trabajador")
 p("Abre la ficha del trabajador ({fig:trabajador-ficha}). Allí ves sus datos, su valor día y sus datos de pago. Pulsa **Registrar pago** (1) para un pago suelto. Con **Editar** (2) corriges sus datos y su valor día. **Ver en SST** (3) abre su ficha de seguridad y salud, y **Retirar trabajador** (4) registra la fecha y el motivo del retiro: el trabajador no se borra, queda como retirado con todo su historial.")
 fig("trabajador-ficha")
@@ -582,8 +670,9 @@ p("Este módulo ayuda a cuidar al personal y a tener en orden los papeles de seg
 h2("Para qué sirve")
 p("Reemplaza las hojas de cálculo y los cuadernos donde hoy se anota todo esto. Cada dato queda con su fecha y con quién lo registró, y el sistema avisa solo cuando algo está por vencerse, para que nada se olvide.")
 h2("Quién puede usarlo")
-ul("**Gerente y administrador:** ven y trabajan todo el módulo. El administrador también registra las afiliaciones de los trabajadores.",
-   "**Contratista SST:** la persona externa que lleva la seguridad y salud de la empresa. Ve el módulo completo y trabaja los elementos de protección, el plan de trabajo, las capacitaciones y las autorizaciones y documentos de cada trabajador. No ve salarios, dinero ni proyectos.",
+ul("**Gerente y administrador:** ven y trabajan todo el módulo.",
+   "**Contratista SST:** la persona externa que lleva la seguridad y salud de la empresa. Ve el módulo completo y trabaja las afiliaciones, los elementos de protección, el plan de trabajo, las capacitaciones y las autorizaciones y documentos de cada trabajador. No ve salarios, dinero ni proyectos.",
+   "**Quien gestiona SST** (gerente, administrador y contratista) registra, cambia, cierra y corrige las afiliaciones, corrige los datos personales y de contacto, anula documentos y registra las capacitaciones externas.",
    "**Consulta:** no ve este módulo.",
    "**Ausentismo (incapacidades y licencias):** el gerente, el administrador y el contratista SST ven los registros y pueden registrar y anular. El **diagnóstico, las observaciones y los certificados** son datos de salud: solo los ven el gerente y el contratista SST, no el administrador. Los **valores en pesos** (liquidación, recobros y novedades) solo los ven el gerente y el administrador, no el contratista SST. Corregir una liquidación o actualizar un recobro exige ver los valores, así que lo hacen el gerente y el administrador.",
    "**Reportes de SST:** los ven quienes ven el módulo; la tabla de valores en pesos solo aparece para quien puede ver valores. **Cargar datos desde Excel:** solo el gerente.",
@@ -613,9 +702,23 @@ fig("sst-afiliacion-pendiente")
 p("Al pulsar **Registrar** se abre el formulario de la {fig:sst-afiliacion-form}. Elige la entidad de la lista (1), escribe desde qué fecha está afiliado (2) y guarda con **Guardar afiliación** (3). En la ARL, el formulario también pide la **clase de riesgo**, de donde sale la tasa de cotización.")
 fig("sst-afiliacion-form")
 consejo("Cuando cambias a un trabajador de entidad, la anterior se cierra sola el día antes y queda en el historial. Si registraste una afiliación por error no se borra: ciérrala y registra la correcta.")
+h3("Corregir la fecha real de una afiliación")
+p("A veces la fecha con que se registró una afiliación no es la que dice el certificado de la entidad. En vez de cerrarla y registrar otra, usa **Corregir fecha** en la fila de esa afiliación ({fig:sst-corregir-afiliacion}). Escribe la fecha real en **Afiliado desde** (1) y el **motivo de la corrección** (2), y pulsa **Guardar fecha** (3). En una afiliación ya cerrada (en el historial) puedes corregir también la fecha en que terminó, con **Corregir fechas**.")
+fig("sst-corregir-afiliacion")
+ul("La fecha no puede ser anterior al **ingreso** del trabajador ni **cruzarse** con otra afiliación del mismo tipo. Si se cruza, el sistema lo rechaza: corrige primero la otra.",
+   "Queda en la auditoría con el motivo, la fecha anterior y la nueva.",
+   "Corregir una fecha **no reacomoda** las afiliaciones vecinas: si cambia una, revisa que la anterior y la siguiente sigan teniendo sentido.")
 h3("Autorización de datos de salud y documentos")
 p("En la {fig:sst-autorizacion} están dos secciones. En **Autorización de datos de salud** (1) se registra que el trabajador autorizó por escrito el tratamiento de sus datos de salud; se puede retirar la autorización si él lo pide. En **Documentos** (2) se adjuntan los certificados de afiliación, la autorización firmada y otros soportes, en PDF, PNG o JPG de hasta 10 MB. Los documentos se conservan siempre y solo se descargan con la sesión iniciada y el permiso correspondiente. El contratista SST no ve ni sube contratos.")
 fig("sst-autorizacion")
+h3("Corregir un documento o anularlo")
+p("Un documento adjunto no se borra, pero sí se puede corregir. En la sección **Documentos** ({fig:sst-documentos-corregir}), cada archivo tiene dos acciones: **Corregir datos** (1), que cambia su **tipo** o su **descripción** (el archivo no cambia), y **Anular** (2), que pide un motivo. Un documento anulado **ya no se puede abrir** y deja de contar (por ejemplo, un certificado de afiliación anulado no cuenta como certificado). Queda en la lista plegable **Documentos anulados** (3), con quién lo anuló, cuándo y por qué. Si lo que subiste estaba equivocado, anúlalo y adjunta el correcto.")
+fig("sst-documentos-corregir")
+consejo("Solo puedes corregir o anular un documento de un tipo que tu rol pueda manejar. El contratista de SST, por ejemplo, no maneja los contratos.")
+h3("Corregir los datos personales y de contacto")
+p("En la ficha de seguridad social, el botón **Corregir datos** ({fig:sst-editar-datos}) permite arreglar los nombres, los apellidos, la fecha de nacimiento, el sexo, el cargo, el área y los datos de contacto (teléfono, celular y correo). Termina con **Guardar datos** (1).")
+fig("sst-editar-datos")
+importante("Desde SST **no** se cambian el salario, el banco ni la cuenta, el tipo de contrato, la fecha de ingreso ni el número de documento: eso lo maneja nómina. Tampoco se puede crear un trabajador desde SST.")
 h3("Elementos de protección personal (EPP)")
 p("La pestaña **EPP** ({fig:sst-epp}) muestra tres tarjetas: los elementos **vencidos**, los que están **por reponer** (por defecto, con 15 días de anticipación) y los **vigentes**. Debajo, la lista de **Reposiciones** trae la última entrega de cada trabajador y elemento, con su fecha de reposición. El filtro (1) elige qué ver: lo que pide atención, solo vencidos, solo por reponer, solo vigentes o todos. **Registrar entrega de EPP** (2) abre el formulario, y el botón **Reponer** de cada fila lo abre ya con el trabajador y el elemento elegidos.")
 fig("sst-epp")
@@ -639,6 +742,15 @@ p("Al tocar el tema de una capacitación se abre su detalle ({fig:sst-capacitaci
 fig("sst-capacitacion")
 p("**Agregar asistentes** abre la lista de la {fig:sst-asistentes}. Busca por nombre o documento (1), marca a los trabajadores que asistieron, indica si todos firmaron y pulsa **Registrar** con el número de asistentes. Así se carga una cuadrilla completa de una sola vez, sin repetir a quienes ya estaban. Más abajo se adjunta el **listado de asistencia firmado**, las fotos o la evaluación.")
 fig("sst-asistentes")
+h3("Capacitaciones dictadas por entidades externas")
+p("Muchas capacitaciones no las dicta la empresa, sino la ARL u otra entidad (alturas, extintores, primeros auxilios). Para dejar constancia de ellas, en la pestaña **Capacitaciones** está la subpestaña **Capacitaciones externas (ARL y otras)** (1 en la {fig:sst-capacitaciones-externas}). Es una lista **aparte** del plan de capacitación de la empresa: no genera alertas ni correos, y no cuenta en la cobertura ni en los contadores del plan. Arriba ves el resumen del año (cuántas, horas, asistentes y entidades) y, con **Mostrar las anuladas**, las que se anularon.")
+fig("sst-capacitaciones-externas")
+p("**Registrar capacitación externa** (2) abre el formulario de la {fig:sst-capacitacion-externa-form}: la fecha (no puede ser futura), el tema, la **entidad** (1) que la dictó, el **capacitador** (2), las horas y cuántos **asistentes** hubo (3); solo se anota el número, no cada trabajador. La lista de entidades recuerda las que ya usaste. Guarda con **Registrar capacitación** (4).")
+fig("sst-capacitacion-externa-form")
+p("Al tocar el tema se abre su detalle ({fig:sst-capacitacion-externa-detalle}), donde se adjuntan los **soportes** (1): el listado de asistencia firmado, el certificado o fotos (PDF, PNG o JPG, de hasta 10 MB). Una capacitación registrada por error se **anula** (2) con un motivo; no se borra, y una anulada conserva sus soportes pero ya no admite nuevos.")
+fig("sst-capacitacion-externa-detalle")
+p("Estas capacitaciones salen en el reporte **Capacitaciones y su cobertura** ({fig:sst-reporte-capacitaciones-externas}) como una **tabla aparte** (1), solo si hay alguna en el período y no se está filtrando por estado.")
+fig("sst-reporte-capacitaciones-externas")
 h3("Ausentismo: incapacidades y licencias")
 p("La pestaña **Ausentismo** ({fig:sst-ausentismo-lista}) guarda las incapacidades y las licencias de los trabajadores. Arriba tiene cuatro secciones (1): **Registros**, **Resumen mensual**, **Recobro a entidades** y **Novedades para nómina** (esta última solo la ven quienes pueden ver valores). Los filtros (2) acotan la lista por año, mes, tipo, trabajador y estado. Cada fila muestra cuántos días paga cada uno (4): el empleador, la EPS, la ARL o el fondo de pensiones, y una etiqueta marca las prórrogas (5).")
 fig("sst-ausentismo-lista")
@@ -825,6 +937,9 @@ tabla("permisos", "Permisos por rol", ["Función", "Gerente", "Administrador", "
     ["Finalizar o reactivar un proyecto", SI, NO, NO, NO, NO],
     ["Registrar y editar clientes", SI, SI, NO, NO, NO],
     ["Registrar ventas", SI, SI, NO, NO, NO],
+    ["Ajustar el plan de pagos de una venta (fechas, valores de las cuotas que faltan y ampliar el plazo)", SI, SI, NO, NO, NO],
+    ["Pasar del plazo máximo de cuotas al ampliar el plazo", SI, SI + " (temporal)", NO, NO, NO],
+    ["Cambiar el valor total de una venta ya registrada", SI, SI, NO, NO, NO],
     ["Aprobar o rechazar ventas con excepción", SI, NO, NO, NO, NO],
     ["Registrar un desistimiento", SI, NO, NO, NO, NO],
     ["Registrar abonos", SI, SI, NO, NO, NO],
@@ -838,9 +953,12 @@ tabla("permisos", "Permisos por rol", ["Función", "Gerente", "Administrador", "
     ["Anular una comisión", SI, NO, NO, NO, NO],
     ["Ver el historial de notificaciones y enviar avisos", SI, SI, NO, NO, "Solo ver"],
     ["Trabajadores, cargos y pagos de nómina (incluida la liquidación de la quincena por obra)", SI, SI, NO, NO, "Solo ver"],
+    ["Corregir pagos de nómina, imprimir desprendibles, adjuntar o anular su soporte firmado y liquidar el retiro de un trabajador", SI, SI, NO, NO, "Solo ver"],
+    ["Ver el consolidado por trabajador y sus alertas de doble liquidación (reporte de mano de obra)", SI, SI, NO, NO, SI],
     ["Ver Seguridad y salud (trabajadores, EPP, plan, capacitaciones y ausentismo)", SI, SI, NO, SI, SI],
-    ["Registrar afiliaciones, editar y retirar trabajadores", SI, SI, NO, NO, NO],
-    ["Registrar EPP, plan de trabajo, capacitaciones y autorizaciones de datos de salud", SI, SI, NO, SI, NO],
+    ["Editar y retirar trabajadores (datos completos, valor día y datos de pago)", SI, SI, NO, NO, NO],
+    ["Registrar, cambiar, cerrar y corregir afiliaciones; corregir datos personales y de contacto; corregir o anular documentos (desde SST)", SI, SI, NO, SI, NO],
+    ["Registrar EPP, plan de trabajo, capacitaciones (incluidas las externas) y autorizaciones de datos de salud", SI, SI, NO, SI, NO],
     ["Registrar y anular incapacidades y licencias (ausentismo)", SI, SI, NO, SI, NO],
     ["Ver diagnósticos, observaciones y certificados del ausentismo", SI, NO, NO, SI, NO],
     ["Ver los valores liquidados, las novedades para nómina y el panel de ausentismo al pagar nómina", SI, SI, NO, NO, SI],
@@ -866,6 +984,7 @@ tabla("glosario", "Palabras que verás en el sistema", ["Palabra", "Qué signifi
     ["Abono", "Cualquier pago que hace un cliente: cuota inicial, cuota o pago extra."],
     ["Acuerdo de pago", "Arreglo con un cliente (por ejemplo, pagar algunas cuotas al final) que se registra en su venta. Mientras está vigente no se envían avisos y el interés de mora no crece."],
     ["AFP", "Fondo de pensiones al que está afiliado un trabajador."],
+    ["Ajustar el plan", "Cambiar las fechas, los valores o el número de cuotas que faltan de una venta ya registrada, sin cambiar el total ni lo ya pagado. Queda con su motivo en la auditoría."],
     ["Anticipo", "Dinero que se le entrega al trabajador antes de la liquidación. Se resta de lo que se le paga, pero no baja el costo de la obra."],
     ["Anular", "Dejar sin efecto un registro equivocado, sin borrarlo. Queda a la vista, marcado como anulado, con su motivo."],
     ["ARL", "Administradora de riesgos laborales: la entidad a la que se afilia al trabajador para cubrir accidentes y enfermedades del trabajo. Su tasa de cotización depende de la clase de riesgo (de 1 a 5)."],
@@ -873,12 +992,14 @@ tabla("glosario", "Palabras que verás en el sistema", ["Palabra", "Qué signifi
     ["Ausentismo", "Los días en que un trabajador no va a trabajar por una incapacidad o una licencia. El módulo los registra y calcula quién paga cada día."],
     ["Autorización de datos de salud", "Permiso escrito del trabajador para que la empresa trate sus datos de salud. Es un dato sensible protegido por la Ley 1581 de 2012."],
     ["Caja de compensación", "Entidad de subsidio familiar a la que se afilia al trabajador."],
+    ["Capacitación externa", "Un curso dictado por la ARL u otra entidad (alturas, extintores…). Se registra aparte del plan de capacitación de la empresa, con sus soportes."],
     ["Cargo de nómina", "El oficio de un trabajador (ayudante, oficial, maestro…) con el valor día que se sugiere para él."],
     ["Cartera", "El dinero que los clientes le deben a la empresa."],
     ["CIE-10", "Clasificación internacional de enfermedades: el código que identifica el diagnóstico de una incapacidad (por ejemplo, J06.9). Es un dato de salud."],
     ["Cierre de caja", "Resumen de lo que entró y salió de la caja en un período, con el conteo del efectivo."],
     ["Cuota inicial", "Primer pago de una venta financiada, que se hace al firmar. Se cuenta como la cuota 0."],
     ["Desistimiento", "Cuando el comprador se retira de la compra. Se registra sin borrar los abonos ni los recibos."],
+    ["Desprendible", "El comprobante de pago de un trabajador, con número propio (N-000001). Se imprime, se firma en papel y se guarda su foto o PDF como soporte."],
     ["Devengado", "Lo que gana un trabajador en la quincena: los días por el valor día, más las horas extra. Es lo que cuesta a la obra."],
     ["EPP", "Elementos de protección personal: casco, guantes, botas, gafas y demás que se entregan al trabajador. Cada uno tiene una vida útil, al cabo de la cual se repone."],
     ["EPS", "Entidad promotora de salud a la que está afiliado el trabajador."],
@@ -889,11 +1010,14 @@ tabla("glosario", "Palabras que verás en el sistema", ["Palabra", "Qué signifi
     ["Incapacidad", "Tiempo en que un médico ordena que el trabajador no trabaje por una enfermedad o un accidente. Según el origen y los días, la pagan el empleador, la EPS, la ARL o el fondo de pensiones."],
     ["Licencia", "Permiso para no trabajar que no es una incapacidad: por maternidad o paternidad, luto, calamidad doméstica, o no remunerada."],
     ["Liquidación de apoyo", "El cálculo que hace el sistema de quién paga cada día de un ausentismo y cuánto. Ayuda a la nómina, pero no la reemplaza ni certifica cumplimiento legal."],
+    ["Liquidación por retiro", "El pago final a un trabajador que se retira (cesantías, vacaciones, prima proporcional…). Los valores los escribe quien liquida: el sistema no calcula prestaciones."],
     ["Lote", "Cada porción del terreno que se vende."],
     ["Mora", "Atraso en el pago de una cuota."],
     ["Novedad", "Un valor extra de un pago de nómina: horas extras, bonos, descuentos o lo que sale de una incapacidad."],
+    ["Otros pagos", "Prima de servicios, bonificación u otro pago que se suma al pago de un trabajador. Suman al costo de la obra."],
     ["Pagador", "Quien paga un día de ausentismo: el empleador, la EPS, la ARL o el fondo de pensiones."],
     ["PHVA", "Planear, hacer, verificar y actuar: los cuatro ciclos con los que se ordenan las actividades del plan de trabajo de seguridad y salud."],
+    ["Prima de servicios", "Pago que se suma al de un trabajador. El valor lo escribe quien liquida: el sistema no lo calcula."],
     ["Prórroga", "Una incapacidad que continúa otra anterior. Sus días se suman a los de la primera para saber en qué tramo de pago va."],
     ["Quincena", "Período de pago de la nómina por obra: del 1 al 15 y del 16 al último día del mes."],
     ["Recibo de caja", "Comprobante numerado que se entrega por cada pago recibido."],
@@ -901,6 +1025,7 @@ tabla("glosario", "Palabras que verás en el sistema", ["Palabra", "Qué signifi
     ["Semáforo", "Colores de la cartera: verde (al día), amarillo (por vencer) y rojo (en mora)."],
     ["Separar", "Apartar un lote para un cliente interesado, con una fecha límite para formalizar la venta."],
     ["SMMLV", "Salario mínimo mensual legal vigente. Es uno de los valores legales que se guardan por año en el módulo de Seguridad y salud."],
+    ["Soporte firmado", "La foto o el PDF del desprendible firmado por el trabajador, adjunto a su pago. Con el soporte vigente, el pago ya no se corrige."],
     ["SST", "Seguridad y salud en el trabajo: el módulo que lleva las afiliaciones, los EPP, el plan de trabajo y las capacitaciones del personal."],
     ["Valor día", "Lo que se le paga a un trabajador por un día de trabajo. Cada trabajador tiene el suyo y cada pago guarda el valor con que se liquidó."],
     ["Verificar", "Confirmar que un pago hecho por banco aparece en el extracto."],
@@ -950,6 +1075,24 @@ h3("¿Cómo vuelvo a la pantalla anterior?")
 p("Con la flecha **Volver**, arriba a la izquierda de cada pantalla. Funciona también en el celular.")
 h3("¿Se pueden recuperar los datos si algo sale mal?")
 p("Sí. La información nunca se borra del sistema y el gerente puede exportar todos los datos a Excel desde Configuración en cualquier momento.")
+h3("El lote subió de precio con el avance de la obra. ¿Cómo cambio el valor de una venta ya registrada?")
+p("En el detalle de la venta, en la tarjeta **Cambiar el valor de la venta**: escribe el nuevo valor total y el motivo, revisa cómo se reparte la diferencia entre las cuotas que faltan y guarda. Lo pueden hacer el gerente y el administrador. El valor nuevo debe ser mayor a lo que el cliente ya pagó, y no cambia el precio del lote ni los recibos ya emitidos.")
+h3("El contrato fija las cuotas en fechas que no son un mes tras otro. ¿Cómo las registro?")
+p("Al registrar la venta, marca **Poner las fechas una por una** en el plan de pagos. Si la venta ya está registrada, usa **Ajustar plan** en su detalle y marca **Poner la fecha de cada cuota una por una**.")
+h3("¿Cómo le pago la prima a un trabajador?")
+p("En la tarjeta del trabajador, al liquidar, pulsa **+ Agregar prima, bonificación u otro pago**, elige **Prima de servicios** y escribe el valor: el sistema no lo calcula. Si solo se le paga la prima, deja los días en 0 y usa un período distinto al de la quincena.")
+h3("Me equivoqué en los días de un trabajador en una quincena ya guardada. ¿Cómo lo corrijo?")
+p("Entra a **Nómina → Liquidaciones**, abre la quincena y pulsa **Corregir** en la tarjeta del trabajador. Escribe por qué se corrige. Si ya se había impreso su desprendible, ese se anula y sale otro con número nuevo. Si el desprendible ya está firmado, el pago no se puede corregir.")
+h3("¿Cómo sé si un trabajador ya firmó su desprendible?")
+p("En el detalle de la liquidación, cada trabajador muestra **Por firmar** o **Firmado el…**. En la lista de Liquidaciones, la columna **Desprendibles** resume cuántos faltan, y puedes marcar **Solo las que tienen desprendibles sin firmar**.")
+h3("Un trabajador se retiró. ¿Cómo le liquido lo que se le debe?")
+p("Primero retíralo desde su ficha. Luego, en su ficha, pulsa **Liquidar retiro** y agrega un renglón por cada concepto con su valor. El sistema no calcula las prestaciones: los valores los escribes tú.")
+h3("En el reporte de mano de obra un trabajador sale con una alerta en “Revisar”. ¿Qué significa?")
+p("Que sus pagos suman más días de los que tiene el período, o que dos pagos de la misma obra se cruzan en fechas: puede ser una doble liquidación. Abre las liquidaciones de esas fechas y, si es un error, corrige el pago con su motivo.")
+h3("Registré mal la fecha de una afiliación. ¿Cómo la corrijo?")
+p("En la ficha de seguridad social, pulsa **Corregir fecha** en esa afiliación, escribe la fecha real y el motivo. No tienes que cerrarla ni registrar otra.")
+h3("Subí un documento equivocado a la ficha de un trabajador.")
+p("Ábrelo en la sección Documentos y pulsa **Anular** con un motivo; luego adjunta el correcto. El anulado no se borra, pero ya no se puede abrir. Si solo te equivocaste en el tipo o la descripción, usa **Corregir datos**.")
 
 apendice("Si algo no funciona")
 tabla("problemas", "Problemas frecuentes y qué hacer", ["Qué ves", "Qué hacer"], [
@@ -960,7 +1103,7 @@ tabla("problemas", "Problemas frecuentes y qué hacer", ["Qué ves", "Qué hacer
     ["El sistema dice que la referencia ya existe", "Esa referencia ya se usó en la misma cuenta. Revisa que no estés registrando dos veces el mismo pago."],
     ["Un reporte tarda en abrir", "Los reportes grandes pueden tardar unos segundos. Espera a que termine; si falla, intenta con un rango de fechas más corto."],
     ["No veo la opción Seguridad y salud", "Tu rol no la incluye (el rol Consulta no la ve). Pídele al gerente que revise tu rol."],
-    ["No puedo registrar una afiliación", "Solo el gerente y el administrador registran afiliaciones. El contratista SST las consulta, pero no las cambia."],
+    ["No puedo registrar o corregir una afiliación", "Las registran el gerente, el administrador y el contratista SST. El rol Consulta y el Soporte técnico solo pueden verlas."],
     ["No puedo registrar un ausentismo: dice que las fechas se traslapan", "El trabajador ya tiene un ausentismo en esas fechas. Revisa la lista: si el otro está equivocado, anúlalo y vuelve a registrar."],
     ["Al registrar el ausentismo dice que faltan los parámetros legales del año", "El gerente debe cargar y validar los valores del año en Configuración → Seguridad social."],
     ["No veo la sección Novedades para nómina ni los valores", "Tu rol no puede ver valores. Los ven el gerente y el administrador."],
@@ -968,6 +1111,12 @@ tabla("problemas", "Problemas frecuentes y qué hacer", ["Qué ves", "Qué hacer
     ["Una venta no recibe avisos de mora aunque está atrasada", "Probablemente tiene un acuerdo de pago vigente: míralo en el detalle de la venta, en el recuadro Acuerdo de pago. Para reanudar los avisos, finaliza el acuerdo."],
     ["No me deja registrar un acuerdo de pago", "Solo el gerente y el administrador pueden registrarlo, y solo en una venta financiada y activa. Si dice que ya hay un acuerdo en esas fechas, finaliza el anterior primero."],
     ["Al liquidar la quincena dice que ya existe un pago de ese trabajador en esa obra y período", "Ese trabajador ya se pagó por esa obra en esa quincena. Quítalo de la liquidación, o revisa las fechas del período."],
+    ["Al corregir la fecha de una afiliación dice que se cruza con otra", "Ya hay otra afiliación de ese tipo en esas fechas. Corrige primero la otra y luego esta, o revisa que la fecha no sea anterior al ingreso del trabajador."],
+    ["Un pago de nómina tiene el botón Corregir desactivado", "Su desprendible ya tiene el soporte firmado. Para corregirlo, anula primero el soporte (con su motivo), corrige el pago y vuelve a imprimir y firmar."],
+    ["El desprendible no muestra los días de todas las obras", "El total se calcula al imprimir: si se liquidó otra obra después, el papel quedó desactualizado. Corrige el pago con su motivo y reimprime."],
+    ["No me deja liquidar el retiro de un trabajador", "Solo se liquida el retiro de un trabajador retirado, una sola vez, y el período no puede empezar después de la fecha de retiro. Revisa también que el día de caja no esté cerrado."],
+    ["Al cambiar el valor de una venta dice que el valor debe ser mayor a lo pagado", "El cliente ya pagó más que el valor nuevo. Escribe un valor mayor a lo pagado o consulta con el gerente."],
+    ["Al ampliar el plazo de una venta dice que no tengo permiso", "Pasar del plazo máximo de cuotas exige un permiso especial. Pídele al gerente que lo haga, o amplía el plazo sin pasar del máximo."],
     ["Al liquidar dice que el día de caja está cerrado", "Hay un cierre de caja que ya cubre la fecha de pago que elegiste. Elige una fecha posterior al cierre o consulta con el gerente."],
     ["Un aviso aparece como “Omitida”", "El cliente no tiene correo o el correo de la empresa no está configurado. Usa WhatsApp o completa los datos."],
     ["Algo se ve raro en el celular", "Recarga la página. Si sigue igual, cuéntale al gerente qué pantalla era y qué estabas haciendo."],
@@ -977,5 +1126,5 @@ p("Si el problema continúa, avisa al gerente con tres datos: qué estabas hacie
 C.append(("referencias", [
     "American Psychological Association. (2020). *Publication manual of the American Psychological Association* (7.ª ed.). https://doi.org/10.1037/0000165-000",
     "Congreso de la República de Colombia. (2012, 17 de octubre). *Ley 1581 de 2012, por la cual se dictan disposiciones generales para la protección de datos personales*. Diario Oficial n.º 48.587.",
-    "Gutierrez Lopez, V. A. (2026). *Sistema de gestión de urbanismo* (versión 1.3) [Software]. Edición para Balder Ingeniería y Mantenimiento SAS.",
+    "Gutierrez Lopez, V. A. (2026). *Sistema de gestión de urbanismo* (versión 1.4) [Software]. Edición para Balder Ingeniería y Mantenimiento SAS.",
 ]))
